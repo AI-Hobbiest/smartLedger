@@ -33,6 +33,7 @@
         <span class="brand-copy"><span class="eyebrow">GANATHE FINANCE</span><strong>Smart Ledger</strong></span>
       </a>
       <div class="header-actions">
+        <button class="button button-outline" id="openAppGuide" type="button">App guide</button>
         <button class="button button-primary header-add-button" data-action="expense" type="button"><span aria-hidden="true">＋</span> Add transaction</button>
         <label class="dev-identity-switch">Preview as <select id="demoIdentitySelect" aria-label="Switch development preview identity"></select></label>
         <span id="syncStatus" class="sync-pill" data-state="local"><span class="sync-dot"></span><span id="syncText">Development data · this browser</span></span>
@@ -323,6 +324,22 @@
     </form>
   </dialog>
 
+  <dialog id="introTourDialog" class="app-dialog intro-tour-dialog" aria-labelledby="introTourTitle">
+    <div class="intro-tour-content">
+      <div class="intro-tour-top"><span class="intro-tour-kicker">SMART LEDGER · QUICK TOUR</span><span id="introTourCount">1 of 7</span></div>
+      <div class="intro-tour-progress"><i id="introTourProgress"></i></div>
+      <div class="intro-tour-icon" id="introTourIcon" aria-hidden="true">✦</div>
+      <p class="eyebrow" id="introTourEyebrow">GETTING STARTED</p>
+      <h2 id="introTourTitle">Welcome to Smart Ledger</h2>
+      <p id="introTourBody" class="intro-tour-body"></p>
+      <div class="intro-tour-tip" id="introTourTip"></div>
+      <div class="dialog-actions intro-tour-actions">
+        <button class="button button-outline" type="button" id="introTourSkip">Skip tour</button>
+        <button class="button button-outline" type="button" id="introTourBack">Back</button>
+        <button class="button button-primary" type="button" id="introTourNext">Next</button>
+      </div>
+    </div>
+  </dialog>
   <script defer src="./assets/js/spoc-lock.js?v=ab805ab"></script>
   <script defer src="./assets/js/ledger-core.js"></script>
   <script defer src="./assets/js/ledger-repository.js"></script>
