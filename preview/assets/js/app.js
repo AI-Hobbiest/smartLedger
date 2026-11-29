@@ -470,7 +470,7 @@ function renderDashboardPulse(monthRows, balance) {
     const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = "GL";
     const body = document.createElement("div"); body.className = "message-body";
     const partyLabel = row.type === "Income" ? "Received from " : "Paid by ";
-    body.innerHTML = '<p><strong>Review this transaction before saving.</strong></p><p>' + safe(row.type) + ' · ' + safe(money(row.amount,row.currency)) + '</p><p>' + safe(row.description) + ' · ' + safe(row.category) + '</p><p>' + safe(row.date) + ' · ' + safe(row.paymentType) + ' · ' + safe(partyLabel + (row.paidBy || "Me")) + '</p>' + (row.notes ? '<p>' + safe(row.notes) + '</p>' : '');
+    body.innerHTML = '<p><strong>Review this transaction before saving.</strong></p><p>' + safe(row.type) + ' · ' + safe(money(row.amount,row.currency)) + '</p><p>' + safe(row.description) + ' · ' + safe(row.category) + '</p><p>' + safe(row.date) + ' · ' + safe(row.paymentType) + ' · ' + safe(partyLabel + (row.paidBy || "Me")) + '</p>' + (row.tripId ? '<p>Trip · ' + safe(tripName(row.tripId)) + '</p>' : '<p>Scope · Personal / Common Expenses</p>') + (row.notes ? '<p>' + safe(row.notes) + '</p>' : '');
     const actions = document.createElement("div"); actions.className = "draft-actions";
     const confirmButton = document.createElement("button"); confirmButton.type = "button"; confirmButton.className = "button button-primary button-small"; confirmButton.textContent = "Confirm & save";
     const editButton = document.createElement("button"); editButton.type = "button"; editButton.className = "button button-outline button-small"; editButton.textContent = "Edit details";
@@ -906,7 +906,50 @@ function runReport(period, selectedTripId) {
     downloadFile("GanatheFinance-transactions-" + today() + ".csv", "\uFEFF" + csv, "text/csv;charset=utf-8");
   }
 
-  async function handleCommand(text) {
+  function showTripChoice(originalText, trips) {
+    const wrapper = document.createElement("div"); wrapper.className = "chat-message assistant";
+    const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = "GL";
+    const body = document.createElement("div"); body.className = "message-body";
+    const prompt = document.createElement("p"); prompt.textContent = "Which trip should this transaction belong to?";
+    const choices = document.createElement("div"); choices.className = "draft-actions";
+    trips.forEach(trip => {
+      const button = document.createElement("button"); button.type = "button";
+      button.className = "button button-outline button-small"; button.textContent = trip.name;
+      button.addEventListener("click", () => handleCommand(originalText, { tripId: trip.id, skipUser: true }));
+      choices.appendChild(button);
+    });
+    const cancel = document.createElement("button"); cancel.type = "button";
+    cancel.className = "button button-outline button-small"; cancel.textContent = "Keep as personal";
+    cancel.addEventListener("click", () => handleCommand(originalText.replace(/\\b(?:for|to|in|on)\\s+(?:my|the)\\s+trip\\b/ig, ""), { skipUser: true, forcePersonal: true }));
+    choices.appendChild(cancel); body.append(prompt, choices); wrapper.append(avatar, body);
+    $("chatStream").appendChild(wrapper); $("chatStream").scrollTop = $("chatStream").scrollHeight;
+  }
+
+  async function handleCommand(text, options) {
+    const opts = options || {};
+    if (!opts.skipUser) addChat(text, "user");
+    if (conversationState) {
+      continueTransactionConversation(text);
+      return;
+    }
+    let commandText = String(text || "").trim();
+    let selectedTrip = opts.tripId ? data.trips.find(item => item.id === opts.tripId) : null;
+    const openTrips = visibleTrips().filter(item => authz.isTripOpen(item));
+    const namedTrip = !opts.forcePersonal && !selectedTrip && openTrips
+      .filter(item => item.name && commandText.toLowerCase().includes(item.name.toLowerCase()))
+      .sort((a,b) => b.name.length - a.name.length)[0];
+    if (namedTrip) selectedTrip = namedTrip;
+    const mentionsTrip = /\\btrip(s)?\\b/i.test(commandText) || !!namedTrip || !!selectedTrip;
+    if (mentionsTrip && !opts.forcePersonal && !selectedTrip) {
+      if (openTrips.length === 1) selectedTrip = openTrips[0];
+      else if (openTrips.length > 1) { showTripChoice(commandText, openTrips); return; }
+      else {
+        addChat("I couldn't find an open trip for this account. You can create one in Trips first, or record this as a personal expense.", "assistant");
+        return;
+      }
+    }
+    if (selectedTrip) {
+      const escapedName = selectedTrip.name.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  async function handleCommand(text) {
     addChat(text, "user");
     if (conversationState) {
       continueTransactionConversation(text);
@@ -924,6 +967,24 @@ function runReport(period, selectedTripId) {
       return;
     }
     addChat("I didn't quite catch that. Try “Add an expense”, “I received money from my brother”, or ask me for a spending report. I'll ask for any missing transaction details here in chat.", "assistant");
+  }");
+      commandText = commandText.replace(new RegExp(escapedName, "ig"), " ");
+      commandText = commandText.replace(/\\b(?:for|to|in|on)\\s+(?:(?:my|the)\\s+)?trip\\b/ig, " ")
+        .replace(/\\btrip\\b/ig, " ").replace(/\\s+/g, " ").trim();
+    }
+    const parsed = core.parseCommand(commandText, { currency: selectedTrip ? (selectedTrip.currency || "AED") : "AED", paidBy: "Me", tripId: selectedTrip ? selectedTrip.id : "" });
+    if (parsed.kind === "transaction_draft" || parsed.kind === "transaction_intent") {
+      if (selectedTrip) parsed.transaction.tripId = selectedTrip.id;
+      startTransactionConversation(parsed);
+      return;
+    }
+    if (parsed.kind === "report" || parsed.kind === "trip_report") { runReport(parsed.period); return; }
+    if (parsed.kind === "open_form") {
+      if (parsed.form === "budget") openBudgetForm();
+      else if (parsed.form === "trip") openTripForm();
+      return;
+    }
+    addChat("I didn't quite catch that. Try “Spent ₹250 on Lunch”, “Spent ₹250 on Lunch for Oman Trip”, or ask me for a spending report. I'll ask for any missing transaction details here in chat.", "assistant");
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
