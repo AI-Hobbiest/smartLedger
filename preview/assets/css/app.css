@@ -896,3 +896,18 @@ footer{padding:26px 0 4px;color:#a59aa3;font-size:9px;text-align:left}
 
 /* Ensure the application remains concealed until the SPOC gate unlocks it. */
 .app-shell[hidden]{display:none!important}
+
+/* First-login guided tour */
+.intro-tour-dialog{max-width:500px}
+.intro-tour-content{padding:26px}
+.intro-tour-top{display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:11px;font-weight:800}
+.intro-tour-kicker{letter-spacing:.13em}
+.intro-tour-progress{height:5px;margin:13px 0 23px;border-radius:8px;background:#edf1f4;overflow:hidden}
+.intro-tour-progress i{display:block;width:14.28%;height:100%;border-radius:8px;background:var(--teal);transition:width .2s ease}
+.intro-tour-icon{width:48px;height:48px;margin-bottom:18px;border-radius:15px;background:#eaf5f2;color:var(--teal);display:grid;place-items:center;font-size:25px;font-weight:800}
+.intro-tour-content h2{margin:4px 0 10px;font-size:25px;letter-spacing:-.035em}
+.intro-tour-body{margin:0;color:#53697b;font-size:14px;line-height:1.7}
+.intro-tour-tip{margin-top:16px;padding:12px 14px;border-radius:12px;background:#f3f7f8;color:#506a78;font-size:12px;line-height:1.6}
+.intro-tour-actions{align-items:center;flex-wrap:wrap}
+.intro-tour-actions #introTourSkip{margin-right:auto}
+@media(max-width:620px){.intro-tour-content{padding:22px 18px}.intro-tour-actions{gap:7px}.intro-tour-actions .button{padding:9px 11px}}
