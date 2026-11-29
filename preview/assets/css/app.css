@@ -893,3 +893,6 @@ footer{padding:26px 0 4px;color:#a59aa3;font-size:9px;text-align:left}
 .spoc-login-card button{min-height:49px;margin-top:5px}
 .spoc-login-card small{text-align:center;color:#918a96;font-size:11px}
 .spoc-login-error{min-height:18px;margin:0;color:#b42335;font-size:13px}
+
+/* Ensure the application remains concealed until the SPOC gate unlocks it. */
+.app-shell[hidden]{display:none!important}
