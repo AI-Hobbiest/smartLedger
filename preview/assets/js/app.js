@@ -1043,7 +1043,7 @@ function runReport(period, selectedTripId) {
     const wrapper = document.createElement("div"); wrapper.className = "chat-message assistant";
     const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = "GL";
     const body = document.createElement("div"); body.className = "message-body";
-    const prompt = document.createElement("p"); prompt.textContent = "Which trip should this transaction belong to?";
+    const prompt = document.createElement("p"); prompt.textContent = trips.length === 1 ? "Is this transaction for your " + trips[0].name + " trip?" : "Is this transaction for one of your active trips?";
     const choices = document.createElement("div"); choices.className = "draft-actions";
     trips.forEach(trip => {
       const button = document.createElement("button"); button.type = "button";
