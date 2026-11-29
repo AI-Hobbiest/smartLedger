@@ -1175,7 +1175,7 @@ function runReport(period, selectedTripId) {
       startTransactionConversation(parsed);
       return;
     }
-    if (parsed.kind === "unknown" && core.extractMoney(commandText) && !/\\b(expense|income|spent|paid|bought|purchased|received|earned|donated)\\b/i.test(commandText)) {
+    if (parsed.kind === "unknown" && core.extractMoney(commandText) && !/\b(expense|income|spent|paid|bought|purchased|received|earned|donated)\b/i.test(commandText)) {
       showTransactionTypeChoice(commandText);
       return;
     }
