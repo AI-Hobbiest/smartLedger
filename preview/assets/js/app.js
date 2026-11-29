@@ -688,13 +688,14 @@ function renderDashboardPulse(monthRows, balance) {
     $("txDate").value = row && row.date || today();
     $("txDescription").value = row && row.description || "";
     $("txAmount").value = row && row.amount || "";
-    const selectedTrip = row && row.tripId ? data.trips.find(item => item.id === row.tripId) : null;
+    $("txTrip").value = row && row.tripId || "";
+    const selectedTrip = data.trips.find(item => item.id === $("txTrip").value);
+    // Existing transactions retain their recorded currency; new entries inherit the selected trip currency.
     $("txCurrency").value = row && row.currency || (selectedTrip && selectedTrip.currency) || "AED";
     const categoryOptions = $("txType").value === "Income" ? core.INCOME_CATEGORIES : core.CATEGORIES;
     $("txCategory").innerHTML = categoryOptions.map(value => '<option value="' + safe(value) + '">' + safe(value) + '</option>').join("");
     $("txCategory").value = row && row.category || (categoryOptions[0] || "Misc / Others");
     $("txPayment").value = row && row.paymentType || "Other";
-    $("txTrip").value = row && row.tripId || "";
     populateSpentBySelect(row && row.spentByUserId || (currentUser && currentUser.id));
     populateSplitFor(row && row.splitForUserIds || (row && row.spentByUserId ? [row.spentByUserId] : (currentUser ? [currentUser.id] : [])));
     renderPayerRows(row && row.payerContributions || (row && row.paidBy ? [{ payerName:row.paidBy, amount:row.amount }] : [{ payerName:currentUser && currentUser.name || "", amount:row && row.amount || "" }]));
