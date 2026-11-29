@@ -647,7 +647,7 @@ function renderDashboardPulse(monthRows, balance) {
   function renderPayerRows(rows) {
     const host = $("txPayerRows");
     const people = transactionParticipants();
-    const items = rows && rows.length ? rows : [{ payerName: currentUser && currentUser.name || "Me", amount: "" }];
+    const items = rows && rows.length ? rows : [{ payerName: (people.find(person => currentUser && person.id === currentUser.id) || people[0] || {}).name || "Me", amount: "" }];
     host.innerHTML = items.map((item,index) =>
       '<div class="tx-payer-row"><select data-payer-name aria-label="Payer ' + (index+1) + '">' +
       '<option value="">Choose payer</option>' + people.map(person => '<option value="' + safe(person.name) + '"' + (item.payerName === person.name ? " selected" : "") + '>' + safe(person.name) + '</option>').join("") +
@@ -1157,6 +1157,7 @@ function runReport(period, selectedTripId) {
     const parsed = core.parseCommand(commandText, { currency: selectedTrip ? (selectedTrip.currency || "AED") : "AED", paidBy: "Me", tripId: selectedTrip ? selectedTrip.id : "" });
     if (parsed.kind === "transaction_draft" || parsed.kind === "transaction_intent") {
       if (selectedTrip) parsed.transaction.tripId = selectedTrip.id;
+      if (parsed.transaction.paidBy === "Me" && currentUser) parsed.transaction.paidBy = currentUser.name;
       else if (!opts.forcePersonal && !opts.skipTripPrompt && openTrips.length) {
         showTripChoice(commandText, openTrips);
         return;
