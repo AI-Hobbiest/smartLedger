@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#252137">
+  <meta name="description" content="Ganathe Finance — a conversational personal finance workspace.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./assets/css/app.css?v=20261129a">
+  <title>Ganathe Finance | Smart Ledger</title>
+</head>
+
+<body>
+  <section id="spocLogin" class="spoc-login" aria-labelledby="spocLoginTitle">
+    <form id="spocLoginForm" class="spoc-login-card">
+      <div class="spoc-login-mark">GL</div>
+      <p class="eyebrow">GANATHE FINANCE</p>
+      <h1 id="spocLoginTitle">Welcome back</h1>
+      <p>Sign in to open the trip ledger.</p>
+      <label for="spocUsername">Username</label>
+      <input id="spocUsername" name="username" autocomplete="username" required>
+      <label for="spocPassword">Password</label>
+      <input id="spocPassword" name="password" type="password" autocomplete="current-password" required>
+      <p id="spocLoginError" class="spoc-login-error" role="alert"></p>
+      <button class="button button-primary" type="submit">Unlock Smart Ledger</button>
+      <small>Temporary single-device access lock</small>
+    </form>
+  </section>
+  <div class="app-shell app-shell-redesigned" hidden>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Smart Ledger home">
+        <span class="brand-mark">GL</span>
+        <span class="brand-copy"><span class="eyebrow">GANATHE FINANCE</span><strong>Smart Ledger</strong></span>
+      </a>
+      <div class="header-actions">
+        <button class="button button-outline" id="openAppGuide" type="button">App guide</button>
+        <button class="button button-primary header-add-button" data-action="expense" type="button"><span aria-hidden="true">＋</span> Add transaction</button>
+        <label class="dev-identity-switch">Preview as <select id="demoIdentitySelect" aria-label="Switch development preview identity"></select></label>
+        <span id="syncStatus" class="sync-pill" data-state="local"><span class="sync-dot"></span><span id="syncText">Development data · this browser</span></span>
+      </div>
+    </header>
+
+    <div id="toastRegion" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="app-body">
+      <aside class="sidebar" aria-label="Main navigation">
+        <p class="nav-section-label">WORKSPACE</p>
+        <nav class="side-nav">
+          <button class="nav-item is-active" type="button" data-nav-target="overview" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
+            <span>Overview</span>
+          </button>
+          <button class="nav-item" type="button" data-nav-target="transactions">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12"/><path d="m3.5 5 1.5 1.5L7 4.5M3.5 12l1.5 1.5L7 11.5M3.5 19l1.5 1.5L7 18.5"/></svg>
+            <span>Transactions</span>
+          </button>
+          <button class="nav-item" type="button" data-nav-target="budgets">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>
+            <span>Budgets</span>
+          </button>
+          <button class="nav-item" type="button" data-nav-target="trips">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5 21 6l-5.5 15-3.2-6.1L6 12z"/><path d="m12.3 14.9 3.7-3.7"/></svg>
+            <span>Trips</span>
+          </button>
+          <button class="nav-item" type="button" data-nav-target="reports">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V4.5M4 19.5h16"/><rect x="7" y="11" width="3" height="5" rx="1"/><rect x="12" y="7" width="3" height="9" rx="1"/><rect x="17" y="4.5" width="3" height="11.5" rx="1"/></svg>
+            <span>Reports</span>
+          </button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-status-mark"><span></span></div>
+          <div><strong>Preview workspace</strong><small>Local data · This device</small></div>
+        </div>
+      </aside>
+
+      <main id="mainContent" class="main-content">
+        <section class="development-banner" role="note">
+          <span class="development-banner-icon" aria-hidden="true">!</span>
+          <span><strong>Development workspace</strong> Use synthetic/test entries only. Data is stored in this browser on this device; do not enter real financial records yet.</span>
+        </section>
+
+        <div class="view-heading">
+          <div>
+            <p class="eyebrow" id="pageEyebrow">YOUR MONEY, AT A GLANCE</p>
+            <h1 id="pageTitle">Overview</h1>
+            <p id="pageDescription">A clear view of your spending, family activity and trips.</p>
+          </div>
+          <div class="view-heading-meta"><span class="date-chip" id="todayLabel"></span></div>
+        </div>
+
+        <section id="page-overview" class="page-view">
+          <section class="stats-grid" aria-label="Financial overview">
+            <article class="stat-card stat-expense"><div class="stat-top"><span>Expenses this month</span><span class="stat-icon">↘</span></div><strong id="monthSpend">AED 0.00</strong><small id="monthSpendHint">No expenses yet</small></article>
+            <article class="stat-card stat-income"><div class="stat-top"><span>Income this month</span><span class="stat-icon">↗</span></div><strong id="monthIncome">AED 0.00</strong><small id="monthIncomeHint">No income yet</small></article>
+            <article class="stat-card stat-balance"><div class="stat-top"><span>Monthly balance</span><span class="stat-icon">＝</span></div><strong id="monthBalance">AED 0.00</strong><small>Income less expenses, by currency</small></article>
+            <article class="stat-card stat-trips"><div class="stat-top"><span>Active trips</span><span class="stat-icon">✈</span></div><strong id="activeTrips">0</strong><small>Current and planned trips</small></article>
+          </section>
+
+          <section class="money-hero" aria-label="Monthly money flow">
+            <div class="money-hero-copy">
+              <p class="hero-kicker">THE MONTH IN MOTION</p>
+              <h2>Make sense of<br><em>your money.</em></h2>
+              <p>Every little entry adds up to a clearer picture.</p>
+              <div class="hero-balance-label">Net flow this month</div>
+              <strong id="heroNetBalance">AED 0.00</strong>
+              <small id="heroTransactionPulse">No activity recorded yet</small>
+            </div>
+            <div class="money-hero-visual">
+              <div class="hero-orbit hero-orbit-one"></div>
+              <div class="hero-orbit hero-orbit-two"></div>
+              <div class="hero-chart-title"><span>DAILY ACTIVITY</span><span>Last 14 days</span></div>
+              <div class="hero-pulse-bars" id="heroPulseBars" aria-label="Daily transaction count for the last 14 days"></div>
+              <div class="hero-chart-legend"><span><i></i>Transactions</span><span id="heroActiveDays">0 active days</span></div>
+            </div>
+            <span class="hero-decoration hero-decoration-one"></span>
+            <span class="hero-decoration hero-decoration-two"></span>
+          </section>
+
+          <div class="dashboard-grid">
+            <div class="dashboard-primary">
+              <section class="panel shortcuts-panel">
+                <div class="panel-heading"><div><p class="eyebrow">QUICK ACTIONS</p><h2>Make a move</h2></div></div>
+                <div class="quick-actions">
+                  <button class="quick-action" data-action="expense" type="button"><span class="quick-icon teal">＋</span><span><strong>Add expense</strong><small>Record a payment</small></span></button>
+                  <button class="quick-action" data-action="income" type="button"><span class="quick-icon blue">↗</span><span><strong>Add income</strong><small>Record money received</small></span></button>
+                  <button class="quick-action" data-action="trip" type="button"><span class="quick-icon amber">✈</span><span><strong>Create a trip</strong><small>Track trip spending</small></span></button>
+                  <button class="quick-action" data-action="budget" type="button"><span class="quick-icon violet">▤</span><span><strong>Set a budget</strong><small>Track a monthly limit</small></span></button>
+                </div>
+              </section>
+            </div>
+
+            <div class="dashboard-secondary">
+              <section class="panel">
+                <div class="panel-heading"><div><p class="eyebrow">MONTHLY BREAKDOWN</p><h2>Where it goes</h2><p class="panel-subtitle">Expense categories, kept separate by currency.</p></div></div>
+                <div id="dashboardCategoryBreakdown" class="dashboard-category-breakdown"><div class="empty-state">Your category breakdown will appear here.</div></div>
+              </section>
+              <section class="panel">
+                <div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent transactions</h2></div><button class="text-button" type="button" data-nav-target="transactions">View all</button></div>
+                <div id="dashboardRecentTransactions" class="dashboard-recent-list"><div class="empty-state">Your latest activity will appear here.</div></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <section id="page-transactions" class="page-view" hidden>
+          <section class="panel page-panel">
+            <div class="panel-heading"><div><p class="eyebrow">YOUR LEDGER</p><h2>All transactions</h2><p class="panel-subtitle">Search, filter and manage recorded activity.</p></div><button class="button button-primary button-small" id="addExpenseLink" type="button">＋ Add transaction</button></div>
+            <div class="transaction-summary-strip">
+              <article><small>VISIBLE ENTRIES</small><strong id="transactionVisibleCount">0</strong><span>Matching your filters</span></article>
+              <article><small>EXPENSE TOTALS</small><strong id="transactionExpenseTotal">—</strong><span>Kept separate by currency</span></article>
+              <article><small>INCOME TOTALS</small><strong id="transactionIncomeTotal">—</strong><span>Kept separate by currency</span></article>
+            </div>
+            <div class="filter-grid">
+              <input id="transactionSearch" type="search" placeholder="Search description or notes…" aria-label="Search transactions">
+              <select id="transactionTypeFilter" aria-label="Filter by transaction type"><option value="">All types</option><option>Expense</option><option>Income</option></select>
+              <select id="transactionCategoryFilter" aria-label="Filter by category"><option value="">All categories</option></select>
+              <select id="transactionTripFilter" aria-label="Filter by trip"><option value="">All activity</option><option value="__personal">Personal only</option></select>
+            </div>
+            <div id="transactionList" class="transaction-list"><div class="empty-state">No transactions yet. Add your first test entry.</div></div>
+            <p class="list-footnote" id="transactionCount">0 transactions</p>
+          </section>
+        </section>
+
+        <section id="page-budgets" class="page-view" hidden>
+          <section class="panel page-panel">
+            <div class="panel-heading"><div><p class="eyebrow">PLAN WITH INTENTION</p><h2>Budgets</h2><p class="panel-subtitle">Keep an eye on your monthly category limits.</p></div><button class="button button-primary button-small" id="addBudgetLink" type="button">＋ Set a budget</button></div>
+            <div class="budget-overview-strip" id="budgetOverview"><span>Loading your budget picture…</span></div>
+            <div id="budgetList" class="budget-list"><div class="empty-state">No budgets set yet.</div></div>
+          </section>
+        </section>
+
+        <section id="page-trips" class="page-view" hidden>
+          <section class="panel page-panel">
+            <div class="panel-heading"><div><p class="eyebrow">SHARED SPENDING</p><h2>Your trips</h2><p class="panel-subtitle">Each trip has its own people, currency and expense history.</p></div><button class="button button-primary button-small" id="addTripLink" type="button">＋ Create trip</button></div>
+            <div class="trip-overview-strip" id="tripOverview"><span>Your shared journeys, all in one place.</span></div>
+            <div id="tripList" class="trip-list"><div class="empty-state">Your trips will appear here.</div></div>
+          </section>
+        </section>
+
+        <section id="page-reports" class="page-view" hidden>
+          <section class="panel page-panel" id="reportsPanel">
+            <div class="panel-heading"><div><p class="eyebrow">YOUR NUMBERS</p><h2>Reports and insights</h2><p class="panel-subtitle">Explore activity over time and export a filtered ledger.</p></div><button class="text-button" id="exportCsvButton" type="button">Export filtered CSV ↓</button></div>
+            <div class="report-intro">
+              <div class="report-intro-mark" aria-hidden="true">↗</div>
+              <div><strong>See the story behind the numbers.</strong><span>Choose a period below to explore income, spending patterns and category mix.</span></div>
+            </div>
+            <div class="report-actions">
+              <button class="report-button" data-report="today" type="button"><strong>Today</strong><small>Daily activity</small></button>
+              <button class="report-button" data-report="week" type="button"><strong>This week</strong><small>Weekly spending</small></button>
+              <button class="report-button" data-report="month" type="button"><strong>This month</strong><small>Monthly overview</small></button>
+              <button class="report-button" data-report="quarter" type="button"><strong>This quarter</strong><small>Quarterly view</small></button>
+              <button class="report-button" data-report="year" type="button"><strong>This year</strong><small>Annual view</small></button>
+              <button class="report-button" data-report="trip" type="button"><strong>Trip report</strong><small>Trip-linked costs</small></button>
+            </div>
+            <div class="custom-report"><label>From <input id="reportFrom" type="date"></label><label>To <input id="reportTo" type="date"></label><button id="customReportButton" class="button button-outline button-small" type="button">Run custom report</button></div>
+            <div id="reportResult" class="report-result" hidden aria-live="polite"></div>
+          </section>
+          <section class="panel backup-panel">
+            <div class="panel-heading"><div><p class="eyebrow">LOCAL DEVELOPMENT DATA</p><h2>Backup and restore</h2><p class="panel-subtitle">Download a copy of this browser's test data or restore a previous backup.</p></div></div>
+            <div class="backup-actions">
+              <button class="button button-outline button-small" id="exportBackupButton" type="button">↓ Export backup</button>
+              <button class="button button-outline button-small" id="importBackupButton" type="button">↑ Import backup</button>
+              <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
+            </div>
+          </section>
+        </section>
+
+        <footer>Ganathe Finance · Smart Ledger <span>·</span> Development build <span>·</span> <a href="./privacy-policy.html">Privacy</a></footer>
+      </main>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button type="button" data-nav-target="overview" class="is-active" aria-current="page"><span class="mobile-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><small>Home</small></button>
+      <button type="button" data-nav-target="transactions"><span class="mobile-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12"/><path d="m3.5 5 1.5 1.5L7 4.5M3.5 12l1.5 1.5L7 11.5M3.5 19l1.5 1.5L7 18.5"/></svg></span><small>Activity</small></button>
+      <button type="button" class="mobile-nav-add" data-action="expense" aria-label="Add transaction"><span>＋</span><small>Add</small></button>
+      <button type="button" data-nav-target="budgets"><span class="mobile-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h4"/></svg></span><small>Budgets</small></button>
+      <button type="button" data-nav-target="trips"><span class="mobile-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5 21 6l-5.5 15-3.2-6.1L6 12z"/><path d="m12.3 14.9 3.7-3.7"/></svg></span><small>Trips</small></button>
+      <button type="button" data-nav-target="reports"><span class="mobile-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V4.5M4 19.5h16"/><rect x="7" y="11" width="3" height="5" rx="1"/><rect x="12" y="7" width="3" height="9" rx="1"/><rect x="17" y="4.5" width="3" height="11.5" rx="1"/></svg></span><small>Reports</small></button>
+    </nav>
+
+    <div class="assistant-floater">
+      <button class="assistant-launcher" id="assistantLauncher" type="button" aria-controls="assistantPanel" aria-expanded="false"><span aria-hidden="true">✦</span><span>Ask Ledger</span></button>
+      <div class="assistant-panel" id="assistantPanel" hidden>
+          <section class="panel conversation-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">SMART ASSISTANT</p><h2>Talk to your ledger</h2><p class="panel-subtitle">Add an expense or ask a question in your own words.</p></div>
+              <div class="conversation-tools"><span class="engine-label">Chat-first entry</span><button class="text-button" id="manualTransactionEntry" type="button">Manual entry</button><button class="assistant-close" id="assistantClose" type="button" aria-label="Close assistant">×</button></div>
+            </div>
+            <div class="chat-stream" id="chatStream" aria-live="polite">
+              <div class="chat-message assistant"><span class="avatar">GL</span><div class="message-body"><p>Hello! Tell me what you spent or what money you received.</p><p class="example-phrase">“Spent ₹250 on Lunch” · “My brother paid me”</p><p>I'll ask for any missing details here, then show you a draft to review before saving.</p></div></div>
+            </div>
+            <div class="suggestion-row">
+              <button class="suggestion" data-prompt="Add an expense" type="button">Add expense</button>
+              <button class="suggestion" data-prompt="Show my spending this month" type="button">This month</button>
+              <button class="suggestion" data-prompt="Show today's expenses" type="button">Today</button>
+              <button class="suggestion" data-prompt="Show this week's spending" type="button">This week</button>
+              <button class="suggestion" data-prompt="Show trip expenses" type="button">Trip summary</button>
+            </div>
+            <form id="chatForm" class="chat-entry"><label class="sr-only" for="chatInput">Type a message</label><input id="chatInput" autocomplete="off" placeholder="Tell me what you spent, received or want to know…" maxlength="500"><button class="send-button" aria-label="Send message" type="submit">➤</button></form>
+            <p class="micro-note">Review every transaction before saving. No hosted AI service is required for basic entry.</p>
+          </section>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="transactionDialog" class="app-dialog">
+    <form id="transactionForm"><input id="txId" type="hidden">
+      <div class="dialog-heading"><div><p class="eyebrow">TRANSACTION</p><h2 id="transactionDialogTitle">Add expense</h2></div><button class="icon-button" type="button" data-close="transactionDialog" aria-label="Close">×</button></div>
+      <div class="form-grid">
+        <label>Type<select id="txType" name="type"><option>Expense</option><option>Income</option></select></label>
+        <label>Date<input id="txDate" name="date" type="date" required></label>
+        <label class="span-2">Description<input id="txDescription" name="description" placeholder="e.g. Carrefour groceries" required maxlength="120"></label>
+        <label>Amount<input id="txAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label>
+        <label>Currency<select id="txCurrency" name="currency"><option>AED</option><option>INR</option><option>OMR</option><option>USD</option><option>SGD</option><option>EUR</option><option>GBP</option></select></label>
+        <label>Category<select id="txCategory" name="category"></select></label>
+        <label>Payment type<select id="txPayment" name="paymentType"><option>Cash</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option><option>Digital Wallet</option><option>Other</option></select></label>
+        <label>Paid by<input id="txPaidBy" name="paidBy" value="Me" maxlength="60" required></label>
+        <label>Spent by (user)<select id="txSpentByUser" name="spentByUserId"></select></label>
+        <label>Trip (optional)<select id="txTrip" name="tripId"><option value="">Personal / non-trip</option></select></label>
+        <label class="span-2">Notes<input id="txNotes" name="notes" maxlength="300" placeholder="Optional"></label>
+      </div>
+      <div class="dialog-actions"><button class="button button-outline" type="button" data-close="transactionDialog">Cancel</button><button class="button button-primary" type="submit">Save transaction</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="tripDialog" class="app-dialog trip-wizard-dialog">
+    <form id="tripForm"><input id="tripId" type="hidden">
+      <div class="dialog-heading"><div><p class="eyebrow">ADMIN TRIP WIZARD</p><h2 id="tripDialogTitle">Create a trip</h2></div><button class="icon-button" type="button" data-close="tripDialog" aria-label="Close">×</button></div>
+      <div class="trip-wizard-progress"><span id="tripWizardProgress">Step 1 of 3 · Trip details</span><div><i id="tripWizardProgressFill"></i></div></div>
+      <section class="trip-wizard-page" data-trip-step="1">
+        <div class="form-grid">
+          <label class="span-2">Trip name<input id="tripName" name="name" required maxlength="100" placeholder="e.g. Oman family trip"></label>
+          <label class="span-2">Destination / places<input id="tripDestination" name="destination" maxlength="160" placeholder="e.g. Muscat, Nizwa and Chennai"></label>
+          <label>Start date<input id="tripStart" name="startDate" type="date"></label>
+          <label>End date<input id="tripEnd" name="endDate" type="date"></label>
+        </div>
+      </section>
+      <section class="trip-wizard-page" data-trip-step="2" hidden>
+        <div class="form-grid">
+          <label>Default trip currency<select id="tripCurrency"><option>AED</option><option>INR</option><option>OMR</option><option>USD</option><option>SGD</option><option>EUR</option><option>GBP</option></select></label>
+        </div>
+        <div id="tripParticipantAdminArea">
+          <h3 class="wizard-subheading">Household users</h3>
+          <p class="wizard-help">Select existing users and assign their role for this trip.</p>
+          <div id="tripHouseholdUsers" class="trip-household-users"></div>
+          <h3 class="wizard-subheading">Trip-only participants</h3>
+          <p class="wizard-help">Add people who need expense attribution but do not need an app login. Enter one name per line.</p>
+          <label class="trip-only-field">Names<textarea id="tripOnlyNames" rows="3" placeholder="e.g. Uncle Ravi&#10;Aunt Meera"></textarea></label>
+        </div>
+        <p id="tripMembershipReadOnlyNote" class="wizard-help" hidden>Only the Household Admin can change trip participants and roles.</p>
+      </section>
+      <section class="trip-wizard-page" data-trip-step="3" hidden>
+        <div id="tripWizardReview" class="trip-wizard-review"></div>
+      </section>
+      <div class="dialog-actions trip-wizard-actions">
+        <button class="button button-outline" type="button" id="tripWizardBack">Back</button>
+        <button class="button button-outline" type="button" data-close="tripDialog">Cancel</button>
+        <button class="button button-primary" type="button" id="tripWizardNext">Continue</button>
+        <button class="button button-primary" type="submit" id="tripWizardSave" hidden>Create trip</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="tripDetailDialog" class="app-dialog trip-detail-dialog">
+    <div class="trip-detail-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">TRIP WORKSPACE</p><h2 id="tripDetailTitle">Trip details</h2></div>
+        <button class="icon-button" type="button" data-close="tripDetailDialog" aria-label="Close">×</button>
+      </div>
+      <div id="tripDetailBody" class="trip-detail-body"></div>
+      <div class="dialog-actions"><button class="button button-outline" type="button" data-close="tripDetailDialog">Close</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="budgetDialog" class="app-dialog">
+    <form id="budgetForm"><input id="budgetId" type="hidden">
+      <div class="dialog-heading"><div><p class="eyebrow">MONTHLY PLANNING</p><h2 id="budgetDialogTitle">Set a budget</h2></div><button class="icon-button" type="button" data-close="budgetDialog" aria-label="Close">×</button></div>
+      <div class="form-grid">
+        <label class="span-2">Category<select id="budgetCategory" required></select></label>
+        <label>Monthly limit<input id="budgetAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+        <label>Currency<select id="budgetCurrency"><option>AED</option><option>INR</option><option>OMR</option><option>USD</option><option>SGD</option><option>EUR</option><option>GBP</option></select></label>
+      </div>
+      <p class="form-help">Usage is calculated for the current calendar month, matching category and currency.</p>
+      <div class="dialog-actions"><button class="button button-outline" type="button" data-close="budgetDialog">Cancel</button><button class="button button-primary" type="submit">Save budget</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="introTourDialog" class="app-dialog intro-tour-dialog" aria-labelledby="introTourTitle">
+    <div class="intro-tour-content">
+      <div class="intro-tour-top"><span class="intro-tour-kicker">SMART LEDGER · QUICK TOUR</span><span id="introTourCount">1 of 7</span></div>
+      <div class="intro-tour-progress"><i id="introTourProgress"></i></div>
+      <div class="intro-tour-icon" id="introTourIcon" aria-hidden="true">✦</div>
+      <p class="eyebrow" id="introTourEyebrow">GETTING STARTED</p>
+      <h2 id="introTourTitle">Welcome to Smart Ledger</h2>
+      <p id="introTourBody" class="intro-tour-body"></p>
+      <div class="intro-tour-tip" id="introTourTip"></div>
+      <div class="dialog-actions intro-tour-actions">
+        <button class="button button-outline" type="button" id="introTourSkip">Skip tour</button>
+        <button class="button button-outline" type="button" id="introTourBack">Back</button>
+        <button class="button button-primary" type="button" id="introTourNext">Next</button>
+      </div>
+    </div>
+  </dialog>
+  <script defer src="./assets/js/spoc-lock.js?v=ab805ab"></script>
+  <script defer src="./assets/js/ledger-core.js?v=20261129a"></script>
+  <script defer src="./assets/js/ledger-repository.js?v=20261129a"></script>
+  <script defer src="./assets/js/ledger-authz.js?v=20261129a"></script>
+  <script defer src="./assets/js/app.js?v=20261129a"></script>
+</body>
+</html>
