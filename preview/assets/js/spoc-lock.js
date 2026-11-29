@@ -3,7 +3,7 @@
   const SESSION_KEY = "smartledger.trip.spoC.unlocked";
   const USERNAME = "Sundar";
   const SALT = "smartledger-trip-spoc-v1";
-  const PASSWORD_HASH = "acbaf3fcdec9c379d856d430d73ac748ffaf1d55a69f744408abe161e2a8a6eb";
+  const PASSWORD_HASH = "d4288afc6b724be93749b29d4dedfcc26c3acc64ce528c120fdbf9f1069bb1b7";
   const overlay = document.getElementById("spocLogin");
   const app = document.querySelector(".app-shell");
   const form = document.getElementById("spocLoginForm");
