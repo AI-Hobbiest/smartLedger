@@ -961,6 +961,8 @@ function runReport(period, selectedTripId) {
 
   function answerLedgerInsight(text, selectedTrip) {
     const lower = String(text || "").toLowerCase();
+    if (/^\s*(add|record|log|new|enter|create|set)\b.{0,40}\b(expense|income|budget|trip|purchase)\b/.test(lower)) return false;
+    if (/\b(spent|paid|bought|purchased|received|earned|donated)\b/.test(lower) && core.extractMoney(text) && !/\b(how much|summary|report|total|compare)\b/.test(lower)) return false;
     const asksInsight = /\b(how much|how many|summary|summarize|breakdown|top|highest|most|compare|comparison|trend|spent|spending|expenses|expense|income|received|budget|who paid|who spent|category|categories|payment method|cash|credit card|debit card)\b/.test(lower);
     if (!asksInsight) return false;
 
