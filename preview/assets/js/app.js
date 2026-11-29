@@ -73,7 +73,38 @@
       try { localStorage.setItem("ganathe.smartledger.preview.identity", currentUser.id); } catch (_) {}
       render();
       addChat("Preview identity switched to " + currentUser.name + ". This selector is for development testing only.", "assistant");
+      showIntroTourIfNeeded();
     };
+  }
+
+  const INTRO_TOUR = [
+    { icon:"✦", eyebrow:"WELCOME", title:"Your money, in one place", body:"Smart Ledger helps you record household spending and money received, plan monthly budgets, manage shared trips and understand where the money goes.", tip:"This quick tour takes about a minute. You can reopen it any time with App guide." },
+    { icon:"⌂", eyebrow:"OVERVIEW", title:"Your daily snapshot", body:"Overview is your home screen. It brings together your spending and income totals, recent activity, quick actions and the chat assistant. Use it to see what needs attention at a glance.", tip:"Start here whenever you open the app." },
+    { icon:"✎", eyebrow:"CHAT & QUICK ENTRY", title:"Tell the app what happened", body:"Type naturally in the chat, for example “Spent ₹250 on Lunch” or “My brother paid me”. The assistant asks for missing details and prepares a draft. Review the date, amount, category, currency and who spent the money before saving.", tip:"You can also use Add expense or Add income for a guided form. Nothing should be saved until you confirm it." },
+    { icon:"▤", eyebrow:"TRANSACTIONS", title:"Your activity ledger", body:"Transactions lists the entries available to the selected account. Search and filter the list, open an entry to review or edit it, and use the export options when you need a copy.", tip:"Spent by identifies who the expense was for; Paid by records who actually made the payment." },
+    { icon:"◫", eyebrow:"BUDGETS", title:"Set limits and watch progress", body:"Create a monthly limit for a category, such as groceries or dining. Smart Ledger compares recorded expenses in that category and currency with the limit for the current calendar month.", tip:"Budgets are planning guides. Add transactions regularly to keep the progress meaningful." },
+    { icon:"✈", eyebrow:"TRIPS", title:"Keep shared travel spending together", body:"Create a trip with its name, destination, dates and currency. Add household members and assign trip roles. You can also add trip-only participants who need expense attribution but do not need an app login. Record expenses against the trip to see its shared spending.", tip:"The Household Admin manages trip setup and membership. Organizers and Members have different permissions; the app applies the trip rules shown in the workspace." },
+    { icon:"▥", eyebrow:"REPORTS & DATA", title:"Turn entries into useful insights", body:"Reports help you review spending by day, week, month, quarter or trip. Use the date range and filters to focus on a period, then export when needed. Your data in this preview is stored only in this browser on this device.", tip:"Important: this is a development preview. Use test entries only; data is not yet cloud-synced or encrypted. Export a backup regularly if you need to preserve test data." }
+  ];
+  let introTourStep = 0;
+  function openIntroTour() { introTourStep = 0; renderIntroTourStep(); const dialog = $("introTourDialog"); if (dialog && !dialog.open) dialog.showModal(); }
+  function renderIntroTourStep() {
+    const step = INTRO_TOUR[introTourStep];
+    $("introTourCount").textContent = (introTourStep + 1) + " of " + INTRO_TOUR.length;
+    $("introTourProgress").style.width = ((introTourStep + 1) / INTRO_TOUR.length * 100) + "%";
+    $("introTourIcon").textContent = step.icon; $("introTourEyebrow").textContent = step.eyebrow;
+    $("introTourTitle").textContent = step.title; $("introTourBody").textContent = step.body;
+    $("introTourTip").textContent = step.tip; $("introTourBack").hidden = introTourStep === 0;
+    $("introTourNext").textContent = introTourStep === INTRO_TOUR.length - 1 ? "Finish" : "Next";
+  }
+  function completeIntroTour() {
+    try { localStorage.setItem("ganathe.smartledger.intro.seen." + ((currentUser && currentUser.id) || "default"), "1"); } catch (_) {}
+    $("introTourDialog").close();
+  }
+  function showIntroTourIfNeeded() {
+    const key = "ganathe.smartledger.intro.seen." + ((currentUser && currentUser.id) || "default");
+    try { if (localStorage.getItem(key) === "1") return; } catch (_) {}
+    openIntroTour();
   }
 
   function setStatus(label, state) { $("syncText").textContent = label; $("syncStatus").dataset.state = state || "local"; }
@@ -901,7 +932,11 @@ function runReport(period, selectedTripId) {
     setActivePage("overview");
     $("txDate").value = today(); $("reportFrom").value = core.periodBounds("month").start; $("reportTo").value = today();
     setStatus("Development data · this browser", "local");
-    try { await loadData(); } catch (error) { showError(error); }
+    try { await loadData(); showIntroTourIfNeeded(); } catch (error) { showError(error); }
+    $("openAppGuide").addEventListener("click", openIntroTour);
+    $("introTourBack").addEventListener("click", () => { if (introTourStep > 0) { introTourStep--; renderIntroTourStep(); } });
+    $("introTourNext").addEventListener("click", () => { if (introTourStep < INTRO_TOUR.length - 1) { introTourStep++; renderIntroTourStep(); } else completeIntroTour(); });
+    $("introTourSkip").addEventListener("click", completeIntroTour);
 
     $("tripWizardNext").addEventListener("click", () => {
       if (tripWizardStep === 1) {
