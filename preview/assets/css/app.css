@@ -878,3 +878,18 @@ footer{padding:26px 0 4px;color:#a59aa3;font-size:9px;text-align:left}
   .transaction-list,.dashboard-recent-list,.budget-list,.trip-list{font-size:14px}
   .transaction-list small,.dashboard-category-breakdown small,.report-period,.list-footnote{font-size:12px}
 }
+
+
+/* Temporary single-operator login gate */
+.spoc-login{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 15% 10%,#51425f 0,#252137 48%,#171522 100%);font-family:inherit}
+.spoc-login[hidden]{display:none!important}
+.spoc-login-card{width:min(100%,390px);padding:32px 26px;border:1px solid rgba(255,255,255,.16);border-radius:25px;background:#fffdfa;box-shadow:0 28px 80px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:12px}
+.spoc-login-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#29243a;color:#fff;font-weight:800;letter-spacing:.04em}
+.spoc-login-card .eyebrow{margin:8px 0 0;color:#8b718b}
+.spoc-login-card h1{margin:0;color:#29243a;font-size:29px}
+.spoc-login-card>p:not(.eyebrow):not(.spoc-login-error){margin:0 0 8px;color:#777080}
+.spoc-login-card label{font-size:13px;font-weight:700;color:#51495a}
+.spoc-login-card input{width:100%;min-height:48px;padding:0 13px;border:1px solid #ded7df;border-radius:12px;background:#fff;font:inherit;font-size:16px;color:#29243a}
+.spoc-login-card button{min-height:49px;margin-top:5px}
+.spoc-login-card small{text-align:center;color:#918a96;font-size:11px}
+.spoc-login-error{min-height:18px;margin:0;color:#b42335;font-size:13px}
