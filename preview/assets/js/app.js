@@ -1017,7 +1017,13 @@ function runReport(period, selectedTripId) {
       const grouped = {};
       expenseRows.forEach(row => { const key = userName(row.spentByUserId); const bucket = key + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + Number(row.amount || 0); });
       const top = Object.entries(grouped).sort((a,b)=>b[1]-a[1]).slice(0,5);
-      out.push("Spending by person: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
+      out.push("Spending attributed to: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
+    }
+    if (/\b(who paid|paid most|payment by|payer)\b/.test(lower) && expenseRows.length) {
+      const grouped = {};
+      expenseRows.forEach(row => { const key = row.paidBy || "Not specified"; const bucket = key + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + Number(row.amount || 0); });
+      const top = Object.entries(grouped).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      out.push("Payments made by: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
     }
     if (/\b(budget|budgets|remaining|over budget)\b/.test(lower)) {
       const budgets = data.budgets.filter(item => !category || item.category === category);
@@ -1125,13 +1131,12 @@ function runReport(period, selectedTripId) {
 
     document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => {
       const action = button.dataset.action;
-      if (action === "expense") startQuickTransaction("Expense");
-      if (action === "income") startQuickTransaction("Income");
+      if (action === "expense" || action === "income") { setAssistantOpen(true); startQuickTransaction(action === "income" ? "Income" : "Expense"); }
       if (action === "trip") openTripForm();
       if (action === "budget") openBudgetForm();
     }));
     document.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => $(button.dataset.close).close()));
-    $("addExpenseLink").addEventListener("click", () => startQuickTransaction("Expense"));
+    $("addExpenseLink").addEventListener("click", () => { setAssistantOpen(true); startQuickTransaction("Expense"); });
     $("manualTransactionEntry").addEventListener("click", () => openTransactionForm({ type:"Expense" }));
     $("addTripLink").addEventListener("click", () => openTripForm());
     $("addBudgetLink").addEventListener("click", () => openBudgetForm());
