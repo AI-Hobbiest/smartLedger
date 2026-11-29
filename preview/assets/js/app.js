@@ -10,6 +10,7 @@
   let currentDraft = null;
   let conversationState = null;
   let reportRows = [];
+  let lastInsightQuery = '';
 
   const today = () => core.localDateISO(new Date());
   const money = (amount, currency) => (currency || "AED") + " " + Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1036,6 +1037,7 @@ function runReport(period, selectedTripId) {
     }
     if (!rows.length) out.push("No matching transactions were found in the selected period and scope.");
     addChat(out.join("\n"), "assistant");
+    lastInsightQuery = text;
     return true;
   }
 
@@ -1066,6 +1068,13 @@ function runReport(period, selectedTripId) {
       return;
     }
     let commandText = String(text || "").trim();
+    const followUpPeriod = commandText.match(/^(?:and\s+)?(?:what about\s+)?(yesterday|today|this week|last week|previous week|this month|last month|previous month|this quarter|last quarter|this year|last year)\??$/i);
+    if (followUpPeriod && lastInsightQuery) {
+      const periodPattern = /\b(yesterday|today|this\s+week|(?:last|previous)\s+week|this\s+month|(?:last|previous)\s+month|this\s+quarter|(?:last|previous)\s+quarter|this\s+year|(?:last|previous)\s+year|monthly|quarterly|yearly|annually)\b/ig;
+      commandText = periodPattern.test(lastInsightQuery)
+        ? lastInsightQuery.replace(periodPattern, followUpPeriod[1])
+        : lastInsightQuery + " " + followUpPeriod[1];
+    }
     let selectedTrip = opts.tripId ? data.trips.find(item => item.id === opts.tripId) : null;
     const openTrips = visibleTrips().filter(item => authz.isTripOpen(item));
     const namedTrip = !opts.forcePersonal && !selectedTrip && openTrips
