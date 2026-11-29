@@ -253,9 +253,16 @@
         <label>Currency<select id="txCurrency" name="currency"><option>AED</option><option>INR</option><option>OMR</option><option>USD</option><option>SGD</option><option>EUR</option><option>GBP</option></select></label>
         <label>Category<select id="txCategory" name="category"></select></label>
         <label>Payment type<select id="txPayment" name="paymentType"><option>Cash</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option><option>Digital Wallet</option><option>Other</option></select></label>
-        <label>Paid by<input id="txPaidBy" name="paidBy" value="Me" maxlength="60" required></label>
-        <label>Spent by (user)<select id="txSpentByUser" name="spentByUserId"></select></label>
-        <label>Trip (optional)<select id="txTrip" name="tripId"><option value="">Personal / non-trip</option></select></label>
+        <label class="span-2">Paid by · who contributed?
+          <div id="txPayerRows" class="tx-payer-rows"></div>
+          <button class="button button-outline button-small" id="addPayerRow" type="button">＋ Add another payer</button>
+        </label>
+        <label class="span-2">Split for · who shares this expense?
+          <select id="txSplitFor" name="splitForUserIds" multiple size="4"></select>
+          <small class="wizard-help">Select everyone this expense should be shared among.</small>
+        </label>
+        <label class="span-2">Trip (optional)<select id="txTrip" name="tripId"><option value="">Personal / non-trip</option></select></label>
+        <input id="txSpentByUser" type="hidden" name="spentByUserId">
         <label class="span-2">Notes<input id="txNotes" name="notes" maxlength="300" placeholder="Optional"></label>
       </div>
       <div class="dialog-actions"><button class="button button-outline" type="button" data-close="transactionDialog">Cancel</button><button class="button button-primary" type="submit">Save transaction</button></div>
