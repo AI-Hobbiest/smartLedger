@@ -598,9 +598,7 @@ function renderDashboardPulse(monthRows, balance) {
   }
 
   function startQuickTransaction(type) {
-    addChat(type === "Income" ? "Let's add money received." : "Let's add an expense.", "assistant");
-    const parsed = core.parseCommand(type === "Income" ? "Add income" : "Add an expense", { currency: "AED", paidBy: "Me" });
-    startTransactionConversation(parsed);
+    handleCommand(type === "Income" ? "Add income" : "Add an expense");
   }
 
   function showError(error) {
@@ -1092,6 +1090,10 @@ function runReport(period, selectedTripId) {
     const parsed = core.parseCommand(commandText, { currency: selectedTrip ? (selectedTrip.currency || "AED") : "AED", paidBy: "Me", tripId: selectedTrip ? selectedTrip.id : "" });
     if (parsed.kind === "transaction_draft" || parsed.kind === "transaction_intent") {
       if (selectedTrip) parsed.transaction.tripId = selectedTrip.id;
+      else if (!opts.forcePersonal && !opts.skipTripPrompt && openTrips.length) {
+        showTripChoice(commandText, openTrips);
+        return;
+      }
       startTransactionConversation(parsed);
       return;
     }
