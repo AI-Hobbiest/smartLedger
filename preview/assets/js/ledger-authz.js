@@ -38,9 +38,8 @@
     const trip = (trips || []).find(item => item.id === transaction.tripId);
     if (!isTripOpen(trip)) return false;
     const spenderId = transaction.spentByUserId || user.id;
-    const spenderIsMember = !!getMembership({ id: spenderId }, trip, memberships);
-    if (isAdmin(user)) return spenderIsMember || spenderId === user.id;
-    if (!spenderIsMember) return false;
+    if (!getMembership({ id: spenderId }, trip, memberships)) return false;
+    if (isAdmin(user)) return true;
     return !!getMembership(user, trip, memberships);
   }
   function canEditTransaction(user, transaction, trips, memberships) {
