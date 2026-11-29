@@ -479,7 +479,9 @@ function renderDashboardPulse(monthRows, balance) {
     confirmButton.addEventListener("click", async () => {
       if (!currentDraft) return;
       try {
-        const transaction = { ...currentDraft, id: core.makeId("TX"), spentByUserId: currentDraft.spentByUserId || currentUser.id, splitForUserIds: currentDraft.splitForUserIds || [currentDraft.spentByUserId || currentUser.id], payerContributions: currentDraft.payerContributions || [{ payerName: currentDraft.paidBy || currentUser.name || "Me", amount: Number(currentDraft.amount || 0) }], recordedByUserId: currentUser.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+        const tripMemberships = currentDraft.tripId ? data.tripMembers.filter(item => item.tripId === currentDraft.tripId && (item.membershipStatus || "Active") === "Active") : [];
+        const defaultSpenderId = currentDraft.spentByUserId || (tripMemberships.some(item => item.userId === currentUser.id) ? currentUser.id : (tripMemberships[0] && tripMemberships[0].userId)) || currentUser.id;
+        const transaction = { ...currentDraft, id: core.makeId("TX"), spentByUserId: defaultSpenderId, splitForUserIds: currentDraft.splitForUserIds || [defaultSpenderId], payerContributions: currentDraft.payerContributions || [{ payerName: currentDraft.paidBy || currentUser.name || "Me", amount: Number(currentDraft.amount || 0) }], recordedByUserId: currentUser.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
         if (!authz.canCreateTransaction(currentUser, transaction, data.trips, data.tripMembers)) throw new Error("You do not have permission to add this transaction.");
         await repository.createTransaction(transaction); currentDraft = null; await loadData();
         showToast("Transaction saved", "success");
@@ -616,7 +618,7 @@ function renderDashboardPulse(monthRows, balance) {
       const memberIds = data.tripMembers
         .filter(item => item.tripId === tripId && (item.membershipStatus || "Active") === "Active")
         .map(item => item.userId);
-      available = data.users.filter(user => memberIds.includes(user.id) && (user.status || "Active") === "Active");
+      available = data.users.filter(user => memberIds.includes(user.id) && !String(user.id || "").startsWith("DEMO-") && (user.status || "Active") === "Active");
       if (selectedUserId && !available.some(user => user.id === selectedUserId)) {
         const historicalUser = data.users.find(user => user.id === selectedUserId);
         if (historicalUser) available.unshift({ ...historicalUser, isHistoricalParticipant: true });
