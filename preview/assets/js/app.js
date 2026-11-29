@@ -635,6 +635,46 @@ function renderDashboardPulse(monthRows, balance) {
     $("txSpentByUser").value = available.some(user => user.id === selectedUserId) ? selectedUserId : fallback;
   }
 
+  function transactionParticipants() {
+    const tripId = $("txTrip").value;
+    if (tripId) {
+      const ids = data.tripMembers.filter(item => item.tripId === tripId && (item.membershipStatus || "Active") === "Active").map(item => item.userId);
+      return data.users.filter(user => ids.includes(user.id) && (user.status || "Active") === "Active");
+    }
+    return data.users.filter(user => !user.isTripOnly && !String(user.id || "").startsWith("DEMO-") && (user.status || "Active") === "Active");
+  }
+
+  function renderPayerRows(rows) {
+    const host = $("txPayerRows");
+    const people = transactionParticipants();
+    const items = rows && rows.length ? rows : [{ payerName: currentUser && currentUser.name || "Me", amount: "" }];
+    host.innerHTML = items.map((item,index) =>
+      '<div class="tx-payer-row"><select data-payer-name aria-label="Payer ' + (index+1) + '">' +
+      '<option value="">Choose payer</option>' + people.map(person => '<option value="' + safe(person.name) + '"' + (item.payerName === person.name ? " selected" : "") + '>' + safe(person.name) + '</option>').join("") +
+      '</select><input data-payer-amount type="number" min="0.01" step="0.01" placeholder="Contribution" value="' + safe(item.amount == null ? "" : item.amount) + '" aria-label="Contribution amount">' +
+      (items.length > 1 ? '<button type="button" class="button button-outline button-small" data-remove-payer aria-label="Remove payer">×</button>' : '') + '</div>'
+    ).join("");
+    host.querySelectorAll("[data-remove-payer]").forEach(button => button.addEventListener("click", () => {
+      const current = collectPayerRows(); const index = [...host.querySelectorAll(".tx-payer-row")].indexOf(button.closest(".tx-payer-row"));
+      current.splice(index,1); renderPayerRows(current);
+    }));
+  }
+
+  function collectPayerRows() {
+    return [...$("txPayerRows").querySelectorAll(".tx-payer-row")].map(row => ({
+      payerName: row.querySelector("[data-payer-name]").value,
+      amount: Number(row.querySelector("[data-payer-amount]").value || 0)
+    })).filter(item => item.payerName);
+  }
+
+  function populateSplitFor(selectedIds) {
+    const people = transactionParticipants();
+    $("txSplitFor").innerHTML = people.map(person => '<option value="' + safe(person.id) + '">' + safe(person.name) + (person.isTripOnly ? " · Trip-only" : "") + '</option>').join("");
+    const ids = selectedIds && selectedIds.length ? selectedIds : (currentUser ? [currentUser.id] : []);
+    [...$("txSplitFor").options].forEach(option => { option.selected = ids.includes(option.value); });
+    $("txSpentByUser").value = [...$("txSplitFor").selectedOptions][0]?.value || (currentUser && currentUser.id) || "";
+  }
+
   function openTransactionForm(row) {
     if (row && row.id && !authz.canEditTransaction(currentUser, row, data.trips, data.tripMembers)) {
       addChat("You do not have permission to edit that transaction.", "assistant");
@@ -652,9 +692,10 @@ function renderDashboardPulse(monthRows, balance) {
     $("txCategory").innerHTML = categoryOptions.map(value => '<option value="' + safe(value) + '">' + safe(value) + '</option>').join("");
     $("txCategory").value = row && row.category || (categoryOptions[0] || "Misc / Others");
     $("txPayment").value = row && row.paymentType || "Other";
-    $("txPaidBy").value = row && row.paidBy || (currentUser && currentUser.name) || "Me";
     $("txTrip").value = row && row.tripId || "";
     populateSpentBySelect(row && row.spentByUserId || (currentUser && currentUser.id));
+    populateSplitFor(row && row.splitForUserIds || (row && row.spentByUserId ? [row.spentByUserId] : (currentUser ? [currentUser.id] : [])));
+    renderPayerRows(row && row.payerContributions || (row && row.paidBy ? [{ payerName:row.paidBy, amount:row.amount }] : [{ payerName:currentUser && currentUser.name || "", amount:row && row.amount || "" }]));
     $("txNotes").value = row && row.notes || "";
     $("transactionDialogTitle").textContent = row && row.id ? "Edit transaction" : $("txType").value === "Income" ? "Add income" : "Add expense";
     $("transactionDialog").showModal();
@@ -1183,13 +1224,16 @@ function runReport(period, selectedTripId) {
         const row = {
           id, date:$("txDate").value, type:$("txType").value, description:$("txDescription").value.trim(),
           amount:core.normalizeAmount($("txAmount").value), currency:$("txCurrency").value, category:$("txCategory").value,
-          paymentType:$("txPayment").value, paidBy:$("txPaidBy").value.trim(), tripId:$("txTrip").value,
-          spentByUserId:$("txSpentByUser").value, splitForUserIds:existing && existing.splitForUserIds || [$("txSpentByUser").value],
-          payerContributions:existing && existing.payerContributions || [{ payerName:$("txPaidBy").value.trim(), amount:core.normalizeAmount($("txAmount").value) }],
+          paymentType:$("txPayment").value, paidBy:collectPayerRows().map(item => item.payerName).join(", "), tripId:$("txTrip").value,
+          spentByUserId:$("txSpentByUser").value, splitForUserIds:[...$("txSplitFor").selectedOptions].map(option => option.value),
+          payerContributions:collectPayerRows(),
           recordedByUserId:existing && existing.recordedByUserId || currentUser.id,
           notes:$("txNotes").value.trim(), createdAt:existing && existing.createdAt || new Date().toISOString(), updatedAt:new Date().toISOString()
         };
-        if (!row.date || !row.description || !row.paidBy || !row.spentByUserId) throw new Error("Complete the date, description, Paid by and Split for fields.");
+        if (!row.date || !row.description || !row.paidBy || !row.spentByUserId || !row.splitForUserIds.length) throw new Error("Complete the date, description, payer and Split for fields.");
+        if (!row.payerContributions.length || row.payerContributions.some(item => !Number.isFinite(item.amount) || item.amount <= 0)) throw new Error("Enter a contribution amount for every payer.");
+        const paidTotal = row.payerContributions.reduce((sum,item) => sum + item.amount, 0);
+        if (Math.abs(paidTotal - row.amount) > 0.009) throw new Error("Payer contributions must add up to the transaction amount.");
         if (existing) {
           if (!authz.canEditTransaction(currentUser, existing, data.trips, data.tripMembers)) throw new Error("You do not have permission to edit this transaction.");
           const scopeChanged = row.tripId !== (existing.tripId || "");
