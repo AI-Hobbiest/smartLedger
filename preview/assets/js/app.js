@@ -1082,6 +1082,23 @@ function runReport(period, selectedTripId) {
     return true;
   }
 
+  function showTransactionTypeChoice(originalText) {
+    const wrapper = document.createElement("div"); wrapper.className = "chat-message assistant";
+    const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = "GL";
+    const body = document.createElement("div"); body.className = "message-body";
+    const prompt = document.createElement("p"); prompt.textContent = "I found an amount, but I'm not sure whether this is money spent or received. Which is it?";
+    const actions = document.createElement("div"); actions.className = "draft-actions";
+    [["Expense","Spent "],["Income","Received "]].forEach(([label,prefix]) => {
+      const button = document.createElement("button"); button.type = "button"; button.className = "button button-outline button-small"; button.textContent = label;
+      button.addEventListener("click", () => handleCommand(prefix + originalText, { skipUser:true }));
+      actions.appendChild(button);
+    });
+    const manual = document.createElement("button"); manual.type = "button"; manual.className = "button button-outline button-small"; manual.textContent = "Open manual entry";
+    manual.addEventListener("click", () => openTransactionForm({ type:"Expense", amount:core.extractMoney(originalText,"AED")?.amount || "", description:originalText.replace(/[0-9,]+(?:\\.[0-9]{1,2})?/,"").trim() }));
+    actions.appendChild(manual); body.append(prompt,actions); wrapper.append(avatar,body);
+    $("chatStream").appendChild(wrapper); $("chatStream").scrollTop = $("chatStream").scrollHeight;
+  }
+
   function showTripChoice(originalText, trips) {
     const wrapper = document.createElement("div"); wrapper.className = "chat-message assistant";
     const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = "GL";
@@ -1147,6 +1164,10 @@ function runReport(period, selectedTripId) {
       startTransactionConversation(parsed);
       return;
     }
+    if (parsed.kind === "unknown" && core.extractMoney(commandText) && !/\\b(expense|income|spent|paid|bought|purchased|received|earned|donated)\\b/i.test(commandText)) {
+      showTransactionTypeChoice(commandText);
+      return;
+    }
     if (parsed.kind === "report" || parsed.kind === "trip_report") { runReport(parsed.period); return; }
     if (parsed.kind === "open_form") {
       if (parsed.form === "budget") openBudgetForm();
@@ -1181,6 +1202,14 @@ function runReport(period, selectedTripId) {
       const trip = data.trips.find(item => item.id === $("txTrip").value);
       if (!$("txId").value && trip) $("txCurrency").value = trip.currency || "AED";
       populateSpentBySelect($("txSpentByUser").value || (currentUser && currentUser.id));
+      populateSplitFor([]);
+      renderPayerRows([]);
+    });
+    $("txSplitFor").addEventListener("change", () => {
+      $("txSpentByUser").value = [...$("txSplitFor").selectedOptions][0]?.value || "";
+    });
+    $("addPayerRow").addEventListener("click", () => {
+      const rows = collectPayerRows(); rows.push({ payerName:"", amount:"" }); renderPayerRows(rows);
     });
 
     document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => {
