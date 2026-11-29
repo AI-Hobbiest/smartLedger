@@ -350,7 +350,7 @@ function renderDashboardPulse(monthRows, balance) {
       const mayClose = authz.canCloseTrip(currentUser, trip);
       const actions = '<button type="button" data-view-trip="' + safe(trip.id) + '">Open</button>' +
         (mayEdit ? '<button type="button" data-edit-trip="' + safe(trip.id) + '">Edit</button>' : '') +
-        (mayClose ? '<button type="button" data-close-trip="' + safe(trip.id) + '">Close</button>' : '') +
+        (mayClose ? '<button type="button" data-close-trip="' + safe(trip.id) + '">Close trip</button>' : '') +
         '<button type="button" data-trip-report="' + safe(trip.id) + '">Report</button>';
       const dates = [trip.startDate, trip.endDate].filter(Boolean);
       const dateLabel = dates.length === 2 ? dates.join(" → ") : dates[0] || "Dates not set";
@@ -367,7 +367,7 @@ function renderDashboardPulse(monthRows, balance) {
     host.querySelectorAll("[data-close-trip]").forEach(button => button.addEventListener("click", async () => {
       const trip = data.trips.find(item => item.id === button.dataset.closeTrip);
       if (!trip || !authz.canCloseTrip(currentUser, trip)) return;
-      if (!confirm("Close " + trip.name + "? It will remain available for reports but become read-only.")) return;
+      if (!confirm("Close trip " + trip.name + "?\n\nIt will remain available for reports, but no new transactions or edits can be made.\n\nChoose OK to close the trip or Cancel to go back.")) return;
       try {
         await repository.updateTrip({ ...trip, status: "Closed", closedByUserId: currentUser.id, closedAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
         await loadData();
@@ -479,7 +479,7 @@ function renderDashboardPulse(monthRows, balance) {
     confirmButton.addEventListener("click", async () => {
       if (!currentDraft) return;
       try {
-        const transaction = { ...currentDraft, id: core.makeId("TX"), spentByUserId: currentDraft.spentByUserId || currentUser.id, recordedByUserId: currentUser.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+        const transaction = { ...currentDraft, id: core.makeId("TX"), spentByUserId: currentDraft.spentByUserId || currentUser.id, splitForUserIds: currentDraft.splitForUserIds || [currentDraft.spentByUserId || currentUser.id], payerContributions: currentDraft.payerContributions || [{ payerName: currentDraft.paidBy || currentUser.name || "Me", amount: Number(currentDraft.amount || 0) }], recordedByUserId: currentUser.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
         if (!authz.canCreateTransaction(currentUser, transaction, data.trips, data.tripMembers)) throw new Error("You do not have permission to add this transaction.");
         await repository.createTransaction(transaction); currentDraft = null; await loadData();
         showToast("Transaction saved", "success");
@@ -664,7 +664,7 @@ function renderDashboardPulse(monthRows, balance) {
     const existing = row ? data.tripMembers.filter(item => item.tripId === row.id) : [];
     const scopedIds = new Set(existing.map(item => item.userId));
     const users = data.users.filter(user =>
-      (!user.isTripOnly || scopedIds.has(user.id)) && (user.status || "Active") === "Active"
+      !String(user.id || "").startsWith("DEMO-") && (!user.isTripOnly || scopedIds.has(user.id)) && (user.status || "Active") === "Active"
     );
     $("tripHouseholdUsers").innerHTML = users.map(user => {
       const membership = existing.find(item => item.userId === user.id && (item.membershipStatus || "Active") === "Active");
@@ -1184,10 +1184,12 @@ function runReport(period, selectedTripId) {
           id, date:$("txDate").value, type:$("txType").value, description:$("txDescription").value.trim(),
           amount:core.normalizeAmount($("txAmount").value), currency:$("txCurrency").value, category:$("txCategory").value,
           paymentType:$("txPayment").value, paidBy:$("txPaidBy").value.trim(), tripId:$("txTrip").value,
-          spentByUserId:$("txSpentByUser").value, recordedByUserId:existing && existing.recordedByUserId || currentUser.id,
+          spentByUserId:$("txSpentByUser").value, splitForUserIds:existing && existing.splitForUserIds || [$("txSpentByUser").value],
+          payerContributions:existing && existing.payerContributions || [{ payerName:$("txPaidBy").value.trim(), amount:core.normalizeAmount($("txAmount").value) }],
+          recordedByUserId:existing && existing.recordedByUserId || currentUser.id,
           notes:$("txNotes").value.trim(), createdAt:existing && existing.createdAt || new Date().toISOString(), updatedAt:new Date().toISOString()
         };
-        if (!row.date || !row.description || !row.paidBy || !row.spentByUserId) throw new Error("Complete the date, description, paid-by and spender fields.");
+        if (!row.date || !row.description || !row.paidBy || !row.spentByUserId) throw new Error("Complete the date, description, Paid by and Split for fields.");
         if (existing) {
           if (!authz.canEditTransaction(currentUser, existing, data.trips, data.tripMembers)) throw new Error("You do not have permission to edit this transaction.");
           const scopeChanged = row.tripId !== (existing.tripId || "");
