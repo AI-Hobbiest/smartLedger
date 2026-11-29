@@ -25,7 +25,7 @@
       return;
     }
     try {
-      const bytes = new TextEncoder().encode(SALT + username + ":" + password);
+      const bytes = new TextEncoder().encode(SALT + USERNAME + ":" + password);
       const digest = await crypto.subtle.digest("SHA-256", bytes);
       const actual = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
       if (actual !== PASSWORD_HASH) {
