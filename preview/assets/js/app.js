@@ -906,6 +906,133 @@ function runReport(period, selectedTripId) {
     downloadFile("GanatheFinance-transactions-" + today() + ".csv", "\uFEFF" + csv, "text/csv;charset=utf-8");
   }
 
+  function analyticsPeriod(text) {
+    const lower = String(text || "").toLowerCase();
+    if (/\byesterday\b/.test(lower)) return "yesterday";
+    if (/\btoday\b/.test(lower)) return "today";
+    if (/\b(last|previous)\s+week\b/.test(lower)) return "lastWeek";
+    if (/\b(this|current)\s+week\b/.test(lower)) return "week";
+    if (/\b(last|previous)\s+month\b/.test(lower)) return "lastMonth";
+    if (/\b(this|current)\s+month\b/.test(lower) || /\bmonthly\b/.test(lower)) return "month";
+    if (/\b(last|previous)\s+quarter\b/.test(lower)) return "lastQuarter";
+    if (/\b(this|current)\s+quarter\b/.test(lower) || /\bquarterly\b/.test(lower)) return "quarter";
+    if (/\b(last|previous)\s+year\b/.test(lower)) return "lastYear";
+    if (/\b(this|current)\s+year\b/.test(lower) || /\bannually\b|\byearly\b/.test(lower)) return "year";
+    return "all";
+  }
+
+  function analyticsBounds(period) {
+    const now = new Date(), end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let start = new Date(0);
+    if (period === "today" || period === "yesterday") {
+      start = new Date(end);
+      if (period === "yesterday") start.setDate(start.getDate() - 1);
+      if (period === "yesterday") end.setDate(end.getDate() - 1);
+    } else if (period === "week" || period === "lastWeek") {
+      start = new Date(end); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      if (period === "lastWeek") { start.setDate(start.getDate() - 7); end.setTime(start.getTime()); end.setDate(end.getDate() + 6); }
+    } else if (period === "month" || period === "lastMonth") {
+      start = new Date(end.getFullYear(), end.getMonth(), 1);
+      if (period === "lastMonth") { start = new Date(end.getFullYear(), end.getMonth() - 1, 1); end.setDate(0); }
+    } else if (period === "quarter" || period === "lastQuarter") {
+      const q = Math.floor(end.getMonth() / 3);
+      start = new Date(end.getFullYear(), q * 3, 1);
+      if (period === "lastQuarter") { start = new Date(end.getFullYear(), q * 3 - 3, 1); end.setTime(new Date(start.getFullYear(), start.getMonth() + 3, 0).getTime()); }
+    } else if (period === "year" || period === "lastYear") {
+      start = new Date(end.getFullYear(), 0, 1);
+      if (period === "lastYear") { start = new Date(end.getFullYear() - 1, 0, 1); end.setTime(new Date(end.getFullYear() - 1, 11, 31).getTime()); }
+    }
+    return { start: core.localDateISO(start), end: core.localDateISO(end) };
+  }
+
+  function sumByCurrency(rows, type) {
+    const result = {};
+    rows.filter(row => !type || row.type === type).forEach(row => {
+      const currency = txCurrency(row);
+      result[currency] = (result[currency] || 0) + Number(row.amount || 0);
+    });
+    return result;
+  }
+
+  function formatMetricTotals(values) {
+    const entries = Object.entries(values || {}).sort((a,b) => a[0].localeCompare(b[0]));
+    return entries.length ? entries.map(([currency, amount]) => money(amount, currency)).join(" · ") : "0.00";
+  }
+
+  function answerLedgerInsight(text, selectedTrip) {
+    const lower = String(text || "").toLowerCase();
+    const asksInsight = /\b(how much|how many|summary|summarize|breakdown|top|highest|most|compare|comparison|trend|spent|spending|expenses|expense|income|received|budget|who paid|who spent|category|categories|payment method|cash|credit card|debit card)\b/.test(lower);
+    if (!asksInsight) return false;
+
+    let rows = visibleTransactions();
+    const tripMention = !!selectedTrip || /\btrip\b/.test(lower);
+    if (selectedTrip) rows = rows.filter(row => row.tripId === selectedTrip.id);
+    else if (tripMention) rows = rows.filter(row => !!row.tripId);
+
+    const period = analyticsPeriod(lower);
+    const bounds = analyticsBounds(period);
+    if (period !== "all") rows = rows.filter(row => row.date >= bounds.start && row.date <= bounds.end);
+
+    const category = core.CATEGORIES.find(item => lower.includes(item.toLowerCase())) ||
+      (/\bgrocer(y|ies)\b/.test(lower) ? "Grocery" : /\b(food|dining|restaurant|lunch|dinner)\b/.test(lower) ? "Food / Eat out" :
+       /\btravel\b/.test(lower) ? "Travel" : /\bspiritual|temple|hundi\b/.test(lower) ? "Spiritual" : "");
+    if (category) rows = rows.filter(row => row.category === category);
+
+    const payment = /\bcredit card\b/.test(lower) ? "Credit Card" : /\bdebit card\b/.test(lower) ? "Debit Card" :
+      /\bcash\b/.test(lower) ? "Cash" : /\bbank transfer\b/.test(lower) ? "Bank Transfer" :
+      /\b(wallet|apple pay|google pay)\b/.test(lower) ? "Digital Wallet" : "";
+    if (payment) rows = rows.filter(row => row.paymentType === payment);
+
+    const expenseRows = rows.filter(row => row.type === "Expense");
+    const incomeRows = rows.filter(row => row.type === "Income");
+    const expenseTotals = sumByCurrency(expenseRows), incomeTotals = sumByCurrency(incomeRows);
+    const label = selectedTrip ? " for " + selectedTrip.name : tripMention ? " across your trips" : "";
+    const periodLabel = period === "all" ? "all recorded dates" : period.replace(/([A-Z])/g," $1").toLowerCase();
+    const out = [];
+    if (/\b(compare|comparison|vs|versus)\b/.test(lower) && period === "month") {
+      const previous = analyticsBounds("lastMonth");
+      const prevRows = visibleTransactions().filter(row => row.date >= previous.start && row.date <= previous.end &&
+        (!selectedTrip || row.tripId === selectedTrip.id) && (!tripMention || !!row.tripId));
+      out.push("Monthly comparison" + label + ":");
+      out.push("This month: " + formatMetricTotals(sumByCurrency(rows, "Expense")) + " expenses (" + expenseRows.length + " entries).");
+      out.push("Last month: " + formatMetricTotals(sumByCurrency(prevRows, "Expense")) + " expenses (" + prevRows.filter(row=>row.type==="Expense").length + " entries).");
+    } else {
+      out.push("Ledger summary" + label + " · " + periodLabel + (category ? " · " + category : "") + (payment ? " · " + payment : "") + ":");
+      out.push("Expenses: " + formatMetricTotals(expenseTotals) + " across " + expenseRows.length + " entries.");
+      out.push("Income: " + formatMetricTotals(incomeTotals) + " across " + incomeRows.length + " entries.");
+      if (/\b(balance|net|cash flow)\b/.test(lower)) {
+        const currencies = new Set([...Object.keys(expenseTotals), ...Object.keys(incomeTotals)]);
+        const net = {}; currencies.forEach(code => { net[code] = (incomeTotals[code] || 0) - (expenseTotals[code] || 0); });
+        out.push("Net cash flow: " + formatMetricTotals(net) + ". Currencies are not converted.");
+      }
+    }
+
+    if (/\b(top|highest|most|breakdown|category|categories|where)\b/.test(lower) && expenseRows.length) {
+      const grouped = {};
+      expenseRows.forEach(row => { const key = txCurrency(row) + " · " + (row.category || "Other"); grouped[key] = (grouped[key] || 0) + Number(row.amount || 0); });
+      const top = Object.entries(grouped).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      out.push("Top expense categories: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
+    }
+    if (/\b(who spent|spent most|person|people|participant)\b/.test(lower) && expenseRows.length) {
+      const grouped = {};
+      expenseRows.forEach(row => { const key = userName(row.spentByUserId); const bucket = key + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + Number(row.amount || 0); });
+      const top = Object.entries(grouped).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      out.push("Spending by person: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
+    }
+    if (/\b(budget|budgets|remaining|over budget)\b/.test(lower)) {
+      const budgets = data.budgets.filter(item => !category || item.category === category);
+      if (!budgets.length) out.push("No matching monthly budgets are set up yet.");
+      else out.push("Budget status: " + budgets.map(item => {
+        const spent = currentMonthBudgetSpent(item), remaining = Number(item.amount || 0) - spent;
+        return item.category + " " + money(spent,item.currency) + " of " + money(item.amount,item.currency) +
+          (remaining < 0 ? " (over by " + money(-remaining,item.currency) + ")" : " (" + money(remaining,item.currency) + " remaining)");
+      }).join("; ") + ".");
+    }
+    if (!rows.length) out.push("No matching transactions were found in the selected period and scope.");
+    addChat(out.join("\n"), "assistant");
+    return true;
+  }
+
   function showTripChoice(originalText, trips) {
     const wrapper = document.createElement("div"); wrapper.className = "chat-message assistant";
     const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = "GL";
@@ -948,6 +1075,7 @@ function runReport(period, selectedTripId) {
         return;
       }
     }
+    if (answerLedgerInsight(commandText, selectedTrip)) return;
     if (selectedTrip) {
       commandText = commandText.toLowerCase().split(selectedTrip.name.toLowerCase()).join(" ");
       commandText = commandText.replace(/\b(?:for|to|in|on)\s+(?:(?:my|the)\s+)?trip\b/ig, " ")
