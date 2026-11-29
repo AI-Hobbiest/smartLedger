@@ -38,10 +38,7 @@
     const trip = (trips || []).find(item => item.id === transaction.tripId);
     if (!isTripOpen(trip)) return false;
     const spenderId = transaction.spentByUserId || user.id;
-    if (isAdmin(user)) {
-      const spender = (root.__smartLedgerUsers || []).find(item => item.id === spenderId);
-      return !spender || ((spender.status || ACTIVE) === ACTIVE);
-    }
+    if (isAdmin(user)) return true;
     if (!getMembership({ id: spenderId }, trip, memberships)) return false;
     return !!getMembership(user, trip, memberships);
   }
