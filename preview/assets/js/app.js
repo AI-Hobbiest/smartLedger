@@ -1057,13 +1057,21 @@ function runReport(period, selectedTripId) {
     }
     if (/\b(who spent|spent most|person|people|participant)\b/.test(lower) && expenseRows.length) {
       const grouped = {};
-      expenseRows.forEach(row => { const key = userName(row.spentByUserId); const bucket = key + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + Number(row.amount || 0); });
+      expenseRows.forEach(row => {
+        const ids = Array.isArray(row.splitForUserIds) && row.splitForUserIds.length ? row.splitForUserIds : [row.spentByUserId];
+        const share = Number(row.amount || 0) / Math.max(1, ids.length);
+        ids.forEach(id => { const bucket = userName(id) + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + share; });
+      });
       const top = Object.entries(grouped).sort((a,b)=>b[1]-a[1]).slice(0,5);
       out.push("Spending attributed to: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
     }
     if (/\b(who paid|paid most|payment by|payer)\b/.test(lower) && expenseRows.length) {
       const grouped = {};
-      expenseRows.forEach(row => { const key = row.paidBy || "Not specified"; const bucket = key + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + Number(row.amount || 0); });
+      expenseRows.forEach(row => {
+        const contributions = Array.isArray(row.payerContributions) && row.payerContributions.length
+          ? row.payerContributions : [{ payerName: row.paidBy || "Not specified", amount: Number(row.amount || 0) }];
+        contributions.forEach(item => { const key = item.payerName || "Not specified"; const bucket = key + " · " + txCurrency(row); grouped[bucket] = (grouped[bucket] || 0) + Number(item.amount || 0); });
+      });
       const top = Object.entries(grouped).sort((a,b)=>b[1]-a[1]).slice(0,5);
       out.push("Payments made by: " + top.map(([key,value])=>key + " " + value.toFixed(2)).join("; ") + ".");
     }
