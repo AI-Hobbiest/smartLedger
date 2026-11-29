@@ -920,7 +920,7 @@ function runReport(period, selectedTripId) {
     });
     const cancel = document.createElement("button"); cancel.type = "button";
     cancel.className = "button button-outline button-small"; cancel.textContent = "Keep as personal";
-    cancel.addEventListener("click", () => handleCommand(originalText.replace(/\\b(?:for|to|in|on)\\s+(?:my|the)\\s+trip\\b/ig, ""), { skipUser: true, forcePersonal: true }));
+    cancel.addEventListener("click", () => handleCommand(originalText.replace(/\b(?:for|to|in|on)\s+(?:my|the)\s+trip\b/ig, ""), { skipUser: true, forcePersonal: true }));
     choices.appendChild(cancel); body.append(prompt, choices); wrapper.append(avatar, body);
     $("chatStream").appendChild(wrapper); $("chatStream").scrollTop = $("chatStream").scrollHeight;
   }
@@ -939,7 +939,7 @@ function runReport(period, selectedTripId) {
       .filter(item => item.name && commandText.toLowerCase().includes(item.name.toLowerCase()))
       .sort((a,b) => b.name.length - a.name.length)[0];
     if (namedTrip) selectedTrip = namedTrip;
-    const mentionsTrip = /\\btrip(s)?\\b/i.test(commandText) || !!namedTrip || !!selectedTrip;
+    const mentionsTrip = /\btrip(s)?\b/i.test(commandText) || !!namedTrip || !!selectedTrip;
     if (mentionsTrip && !opts.forcePersonal && !selectedTrip) {
       if (openTrips.length === 1) selectedTrip = openTrips[0];
       else if (openTrips.length > 1) { showTripChoice(commandText, openTrips); return; }
@@ -949,28 +949,9 @@ function runReport(period, selectedTripId) {
       }
     }
     if (selectedTrip) {
-      const escapedName = selectedTrip.name.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  async function handleCommand(text) {
-    addChat(text, "user");
-    if (conversationState) {
-      continueTransactionConversation(text);
-      return;
-    }
-    const parsed = core.parseCommand(text, { currency: "AED", paidBy: "Me" });
-    if (parsed.kind === "transaction_draft" || parsed.kind === "transaction_intent") {
-      startTransactionConversation(parsed);
-      return;
-    }
-    if (parsed.kind === "report" || parsed.kind === "trip_report") { runReport(parsed.period); return; }
-    if (parsed.kind === "open_form") {
-      if (parsed.form === "budget") openBudgetForm();
-      else if (parsed.form === "trip") openTripForm();
-      return;
-    }
-    addChat("I didn't quite catch that. Try “Add an expense”, “I received money from my brother”, or ask me for a spending report. I'll ask for any missing transaction details here in chat.", "assistant");
-  }");
-      commandText = commandText.replace(new RegExp(escapedName, "ig"), " ");
-      commandText = commandText.replace(/\\b(?:for|to|in|on)\\s+(?:(?:my|the)\\s+)?trip\\b/ig, " ")
-        .replace(/\\btrip\\b/ig, " ").replace(/\\s+/g, " ").trim();
+      commandText = commandText.toLowerCase().split(selectedTrip.name.toLowerCase()).join(" ");
+      commandText = commandText.replace(/\b(?:for|to|in|on)\s+(?:(?:my|the)\s+)?trip\b/ig, " ")
+        .replace(/\btrip\b/ig, " ").replace(/\s+/g, " ").trim();
     }
     const parsed = core.parseCommand(commandText, { currency: selectedTrip ? (selectedTrip.currency || "AED") : "AED", paidBy: "Me", tripId: selectedTrip ? selectedTrip.id : "" });
     if (parsed.kind === "transaction_draft" || parsed.kind === "transaction_intent") {
