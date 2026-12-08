@@ -8,6 +8,7 @@
       Date.now().toString(36) + Math.random().toString(36).slice(2));
   function demoUsers() {
     return [
+      { id: "JP-ADMIN", name: "Jayaprakash", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false },
       { id: "DEMO-ADMIN", name: "Demo Admin", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false },
       { id: "DEMO-MEMBER", name: "Demo Household Member", email: "", householdRole: "HouseholdMember", status: "Active", isTripOnly: false }
     ];
@@ -63,8 +64,9 @@
       ...row, spentByUserId: row.spentByUserId || "DEMO-ADMIN", recordedByUserId: row.recordedByUserId || "DEMO-ADMIN"
     }));
     next.budgets = Array.isArray(next.budgets) ? next.budgets : [];
-    if (!next.users.some(item => item.id === "DEMO-ADMIN")) next.users.unshift(demoUsers()[0]);
-    if (!next.users.some(item => item.id === "DEMO-MEMBER")) next.users.push(demoUsers()[1]);
+    if (!next.users.some(item => item.id === "JP-ADMIN")) next.users.unshift({ id: "JP-ADMIN", name: "Jayaprakash", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false });
+    if (!next.users.some(item => item.id === "DEMO-ADMIN")) next.users.push({ id: "DEMO-ADMIN", name: "Demo Admin", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false });
+    if (!next.users.some(item => item.id === "DEMO-MEMBER")) next.users.push({ id: "DEMO-MEMBER", name: "Demo Household Member", email: "", householdRole: "HouseholdMember", status: "Active", isTripOnly: false });
     next.updatedAt = next.updatedAt || new Date().toISOString();
     return next;
   }
