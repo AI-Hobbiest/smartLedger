@@ -129,8 +129,11 @@
     };
     let storedIdentity = "";
     try { storedIdentity = localStorage.getItem("ganathe.smartledger.preview.identity") || ""; } catch (_) {}
-    currentUser = data.users.find(user => user.id === storedIdentity && !user.isTripOnly) ||
+    currentUser = data.users.find(user => user.id === storedIdentity && !user.isTripOnly && user.id !== "DEMO-ADMIN" && user.id !== "DEMO-MEMBER") ||
       data.users.find(user => user.id === "JP-ADMIN") || data.users.find(user => user.id === "DEMO-ADMIN") || data.users.find(user => !user.isTripOnly) || null;
+    if (currentUser && (storedIdentity === "DEMO-ADMIN" || storedIdentity === "DEMO-MEMBER" || !storedIdentity)) {
+      try { localStorage.setItem("ganathe.smartledger.preview.identity", currentUser.id); } catch (_) {}
+    }
     render();
   }
 
