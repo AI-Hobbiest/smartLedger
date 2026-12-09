@@ -1,14 +1,19 @@
 (function () {
   "use strict";
-  const SESSION_KEY = "smartledger.trip.spoC.unlocked";
-  const USERNAME = "Sundar";
-  const SALT = "smartledger-trip-spoc-v1";
-  const PASSWORD_HASH = "d4288afc6b724be93749b29d4dedfcc26c3acc64ce528c120fdbf9f1069bb1b7";
+  const SESSION_KEY = "smartledger.personalLogin.unlocked";
+  const LOGIN_EMAIL = "jayaprakashganathe@gmail.com";
+  const SALT_B64 = "TlAjusafZKY/0HKcnEhcZA==";
+  const PASSWORD_HASH_B64 = "1RrTSdOJAy9f9C6jWQAiUaEBK5esh1Z3xcC5uJJMqu8=";
+  const ITERATIONS = 600000;
   const overlay = document.getElementById("spocLogin");
   const app = document.querySelector(".app-shell");
   const form = document.getElementById("spocLoginForm");
   const error = document.getElementById("spocLoginError");
   if (!overlay || !app || !form) return;
+  function bytesFromBase64(value) {
+    const binary = atob(value);
+    return Uint8Array.from(binary, character => character.charCodeAt(0));
+  }
   function unlock() {
     overlay.hidden = true;
     app.hidden = false;
@@ -18,18 +23,22 @@
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     error.textContent = "";
-    const username = document.getElementById("spocUsername").value.trim();
+    const email = document.getElementById("spocUsername").value.trim().toLowerCase();
     const password = document.getElementById("spocPassword").value;
-    if (username.toLowerCase() !== USERNAME.toLowerCase()) {
-      error.textContent = "Username or password is incorrect.";
+    if (email !== LOGIN_EMAIL) {
+      error.textContent = "Email or password is incorrect.";
       return;
     }
     try {
-      const bytes = new TextEncoder().encode(SALT + USERNAME + ":" + password);
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      const actual = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
-      if (actual !== PASSWORD_HASH) {
-        error.textContent = "Username or password is incorrect.";
+      const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+      const derived = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt: bytesFromBase64(SALT_B64), iterations: ITERATIONS, hash: "SHA-256" },
+        material,
+        256
+      );
+      const actual = btoa(String.fromCharCode(...new Uint8Array(derived)));
+      if (actual !== PASSWORD_HASH_B64) {
+        error.textContent = "Email or password is incorrect.";
         return;
       }
       sessionStorage.setItem(SESSION_KEY, "1");
