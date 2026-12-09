@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#252137">
   <meta name="description" content="Ganathe Finance — a conversational personal finance workspace.">
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./assets/css/app.css?v=20261208o">
+  <link rel="stylesheet" href="./assets/css/app.css?v=20261209p">
   <title>Ganathe Finance | Smart Ledger</title>
 </head>
 
@@ -16,14 +16,14 @@
       <div class="spoc-login-mark">GL</div>
       <p class="eyebrow">GANATHE FINANCE</p>
       <h1 id="spocLoginTitle">Welcome back</h1>
-      <p>Sign in to open the trip ledger.</p>
-      <label for="spocUsername">Username</label>
-      <input id="spocUsername" name="username" autocomplete="username" required>
+      <p>Sign in to open your personal ledger.</p>
+      <label for="spocUsername">Email address</label>
+      <input id="spocUsername" name="username" type="email" autocomplete="username" required>
       <label for="spocPassword">Password</label>
       <input id="spocPassword" name="password" type="password" autocomplete="current-password" required>
       <p id="spocLoginError" class="spoc-login-error" role="alert"></p>
-      <button class="button button-primary" type="submit">Unlock Smart Ledger</button>
-      <small>Temporary single-device access lock</small>
+      <button class="button button-primary" type="submit">Sign in</button>
+      <small>Temporary local-only login · data stays on this device</small>
     </form>
   </section>
   <div class="app-shell app-shell-redesigned" hidden>
@@ -348,9 +348,9 @@
     </div>
   </dialog>
   <script defer src="./assets/js/spoc-lock.js?v=ab805ab"></script>
-  <script defer src="./assets/js/ledger-core.js?v=20261208o"></script>
-  <script defer src="./assets/js/ledger-repository.js?v=20261208o"></script>
-  <script defer src="./assets/js/ledger-authz.js?v=20261208o"></script>
-  <script defer src="./assets/js/app.js?v=20261208o"></script>
+  <script defer src="./assets/js/ledger-core.js?v=20261209p"></script>
+  <script defer src="./assets/js/ledger-repository.js?v=20261209p"></script>
+  <script defer src="./assets/js/ledger-authz.js?v=20261209p"></script>
+  <script defer src="./assets/js/app.js?v=20261209p"></script>
 </body>
 </html>
