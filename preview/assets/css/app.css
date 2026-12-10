@@ -911,3 +911,12 @@ footer{padding:26px 0 4px;color:#a59aa3;font-size:9px;text-align:left}
 .intro-tour-actions{align-items:center;flex-wrap:wrap}
 .intro-tour-actions #introTourSkip{margin-right:auto}
 @media(max-width:620px){.intro-tour-content{padding:22px 18px}.intro-tour-actions{gap:7px}.intro-tour-actions .button{padding:9px 11px}}
+
+
+/* Transaction management actions: make Edit/Delete easy to discover on desktop and mobile. */
+.managed-transaction .row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:3px;opacity:1;visibility:visible}
+.managed-transaction .row-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--teal);font-size:11px;font-weight:750;line-height:1.2;cursor:pointer}
+.managed-transaction .row-actions button:hover{background:#f2f8f6;border-color:var(--teal)}
+.managed-transaction .row-actions button[data-delete-tx]{color:#b84f58;border-color:#efd8d9;background:#fffafa}
+.managed-transaction .row-actions button[data-delete-tx]:hover{background:#fff0f0;border-color:#d88a8f}
+@media(max-width:640px){.managed-transaction .row-actions button{min-height:30px;padding:6px 10px;font-size:11px}}
