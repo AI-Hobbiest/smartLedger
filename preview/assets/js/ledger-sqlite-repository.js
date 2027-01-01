@@ -41,6 +41,7 @@
       this.cache = initialData;
       this.closed = false;
       this.writeQueue = Promise.resolve();
+      this.lastPersistedBytes = null;
     }
 
     static async open(options) {
@@ -61,6 +62,7 @@
         const integrity = db.exec("PRAGMA integrity_check")[0]?.values?.[0]?.[0];
         if (integrity !== "ok") throw new Error("SQLite integrity check failed: " + String(integrity || "no result"));
         repo.cache = repo.readAll();
+        repo.lastPersistedBytes = bytes ? new Uint8Array(bytes) : null;
         if (!bytes) await repo.persist();
         return repo;
       } catch (error) {
@@ -90,6 +92,7 @@
     async persist() {
       const bytes = this.db.export();
       await this.fileStore.write(bytes);
+      this.lastPersistedBytes = new Uint8Array(bytes);
     }
 
     async mutate(operation) {
@@ -101,12 +104,11 @@
           this.db.run("COMMIT");
           try { await this.persist(); }
           catch (error) {
-            // Restore the last durable database image before allowing more writes.
-            const durable = await this.fileStore.read();
-            if (durable) {
-              this.db.close();
-              this.db = new this.SQL.Database(durable);
-            }
+            // Restore the last known durable image; never leave an unpersisted commit in memory.
+            this.db.close();
+            this.db = this.lastPersistedBytes
+              ? new this.SQL.Database(this.lastPersistedBytes)
+              : new this.SQL.Database();
             throw new Error("SQLite commit could not be persisted; the previous durable copy was restored: " + error.message);
           }
           this.cache = this.readAll();
@@ -169,8 +171,28 @@
         this.db.run("UPDATE ledger_entities SET payload_json=? WHERE collection='trips' AND id=?", [JSON.stringify({ ...row, currency: row.currency || "AED" }), row.id]);
         (newUsers || []).forEach(user => this.db.run("INSERT OR IGNORE INTO ledger_entities VALUES('users',?,?)", [user.id, JSON.stringify(user)]));
         if (memberships !== undefined) {
-          this.db.run("DELETE FROM ledger_entities WHERE collection='tripMembers' AND json_extract(payload_json,'$.tripId')=?", [row.id]);
-          (memberships || []).forEach(member => this.db.run("INSERT INTO ledger_entities VALUES('tripMembers',?,?)", [member.id, JSON.stringify({ ...member, tripId: row.id })]));
+          const existingRows = this.db.exec(
+            "SELECT id,payload_json FROM ledger_entities WHERE collection='tripMembers'",
+          )[0]?.values || [];
+          const existing = existingRows.map(values => JSON.parse(String(values[1])))
+            .filter(member => member.tripId === row.id);
+          const selected = new Map((memberships || []).map(member => [member.userId, member]));
+          const now = new Date().toISOString();
+          existing.forEach(member => {
+            const replacement = selected.get(member.userId);
+            if (replacement) {
+              const next = { ...member, ...replacement, id: member.id, tripId: row.id, membershipStatus: "Active" };
+              this.db.run("UPDATE ledger_entities SET payload_json=? WHERE collection='tripMembers' AND id=?", [JSON.stringify(next), member.id]);
+              selected.delete(member.userId);
+            } else if ((member.membershipStatus || "Active") !== "Revoked") {
+              const revoked = { ...member, membershipStatus: "Revoked", revokedAt: now, revokedByUserId: row.updatedByUserId || row.createdByUserId || "" };
+              this.db.run("UPDATE ledger_entities SET payload_json=? WHERE collection='tripMembers' AND id=?", [JSON.stringify(revoked), member.id]);
+            }
+          });
+          selected.forEach(member => {
+            const next = { ...member, tripId: row.id };
+            this.db.run("INSERT INTO ledger_entities VALUES('tripMembers',?,?)", [next.id, JSON.stringify(next)]);
+          });
         }
         return row;
       }).then(() => this.readAll());
@@ -195,10 +217,14 @@
       }
       return this.mutate(() => {
         COLLECTIONS.forEach(collection => {
-          this.db.run("DELETE FROM ledger_entities WHERE collection=?", [collection]);
+          const currentRows = this.db.exec("SELECT id,payload_json FROM ledger_entities WHERE collection=?", [collection])[0]?.values || [];
+          const records = new Map(currentRows.map(values => [String(values[0]), JSON.parse(String(values[1]))]));
           snapshot[collection].forEach(row => {
             if (!row || typeof row.id !== "string" || !row.id.trim()) throw new Error("Backup contains a record without an ID.");
-            this.db.run("INSERT INTO ledger_entities VALUES(?,?,?)", [collection, row.id, JSON.stringify(row)]);
+            records.set(row.id, row);
+          });
+          records.forEach((row, id) => {
+            this.db.run("INSERT INTO ledger_entities(collection,id,payload_json) VALUES(?,?,?) ON CONFLICT(collection,id) DO UPDATE SET payload_json=excluded.payload_json", [collection, id, JSON.stringify(row)]);
           });
         });
         return { imported: true };
