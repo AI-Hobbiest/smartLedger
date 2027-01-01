@@ -31,4 +31,10 @@ test("normalizes decimal amounts to two decimal places", () => {
 
 test("does not treat a date alone as a transaction amount", () => {
   assert.equal(core.extractMoney("Expense on 01/01/2027"), null);
+  assert.equal(core.extractMoney("Expense on 01.01.2027"), null);
+});
+
+test("keeps decimal amounts while excluding dotted dates", () => {
+  assert.equal(core.extractMoney("Expense AED 34.5 today").amount, 34.5);
+  assert.equal(core.extractMoney("Expense on 01.01.2027").amount, undefined);
 });
