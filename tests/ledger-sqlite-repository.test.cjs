@@ -42,7 +42,8 @@ test("creates trips and trip membership records atomically", async () => {
   );
   const snapshot = repo.readAll();
   assert.equal(snapshot.trips.length, 1);
-  assert.equal(snapshot.users.length, 1);
+  assert.equal(snapshot.users.length, 4);
+  assert.ok(snapshot.users.some(user => user.id === "U-1"));
   assert.equal(snapshot.tripMembers.length, 1);
   assert.equal(snapshot.tripMembers[0].tripId, "TR-1");
   await repo.close();
