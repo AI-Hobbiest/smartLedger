@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: github-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -21,14 +21,46 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out production repository
         uses: actions/checkout@v4
+        with:
+          path: production
+
+      - name: Check out PR #8 candidate
+        uses: actions/checkout@v4
+        with:
+          repository: AI-Hobbiest/smartLedger
+          ref: feature/sqlite-repository-adapter
+          path: candidate
+
+      - name: Assemble production site and isolated PR #8 preview
+        run: |
+          mkdir -p site
+          cp -a production/. site/
+          mkdir -p site/pr-preview/8
+          cp -a candidate/preview site/pr-preview/8/preview
+
+      - name: Set up Node.js for pinned browser database runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Vendor pinned SQL.js runtime into preview only
+        run: |
+          npm pack sql.js@1.17.0 --pack-destination "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/sqljs-package" site/pr-preview/8/preview/assets/vendor/sqljs
+          tar -xzf "$RUNNER_TEMP/sql.js-1.17.0.tgz" -C "$RUNNER_TEMP/sqljs-package" package/dist/sql-wasm.js package/dist/sql-wasm.wasm
+          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.js" site/pr-preview/8/preview/assets/vendor/sqljs/
+          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.wasm" site/pr-preview/8/preview/assets/vendor/sqljs/
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload complete static site
+
+      - name: Upload combined production and preview site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-      - name: Deploy to GitHub Pages
+          path: site
+
+      - name: Deploy combined site
         id: deployment
         uses: actions/deploy-pages@v4
