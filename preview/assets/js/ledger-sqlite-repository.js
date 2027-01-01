@@ -196,7 +196,26 @@
           throw error;
         }
       };
-      const next = this.writeQueue.then(run, run);
+      const lockedRun = async () => {
+        const execute = async () => {
+          // Refresh from the durable file while holding the origin-wide lock so
+          // another open tab cannot overwrite a newer committed database image.
+          const latest = await this.fileStore.read();
+          if (latest && (!this.lastPersistedBytes || latest.length !== this.lastPersistedBytes.length ||
+              latest.some((value, index) => value !== this.lastPersistedBytes[index]))) {
+            this.db.close();
+            this.db = new this.SQL.Database(latest);
+            this.lastPersistedBytes = new Uint8Array(latest);
+            this.cache = this.readAll();
+          }
+          return run();
+        };
+        const locks = root.navigator && root.navigator.locks;
+        return locks && typeof locks.request === "function"
+          ? locks.request("smart-ledger-sqlite-" + (this.fileStore.name || DB_FILE), { mode: "exclusive" }, execute)
+          : execute();
+      };
+      const next = this.writeQueue.then(lockedRun, lockedRun);
       this.writeQueue = next.then(() => undefined, () => undefined);
       return next;
     }
@@ -317,7 +336,7 @@
     }
 
     getInfo() {
-      return { provider: "sqlite-opfs", key: "smart-ledger.sqlite", databaseName: this.fileStore.name || DB_FILE, deviceScoped: true, realDataAllowed: false, schemaVersion: SCHEMA_VERSION };
+      return { provider: "sqlite-opfs", key: "smart-ledger.sqlite", databaseName: this.fileStore.name || DB_FILE, deviceScoped: true, crossTabWriteLock: !!(root.navigator && root.navigator.locks && root.navigator.locks.request), realDataAllowed: false, schemaVersion: SCHEMA_VERSION };
     }
   }
 
