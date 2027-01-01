@@ -134,7 +134,12 @@
             repo.db.run("INSERT OR REPLACE INTO ledger_meta(key,value) VALUES('migration_source',?)", [migrationKey]);
             await repo.persist();
           } else {
-            await repo.persist();
+            const demoUsers = [
+              { id: "JP-ADMIN", name: "Jayaprakash", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false },
+              { id: "DEMO-ADMIN", name: "Demo Admin", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false },
+              { id: "DEMO-MEMBER", name: "Demo Household Member", email: "", householdRole: "HouseholdMember", status: "Active", isTripOnly: false }
+            ];
+            await repo.importSnapshot({ schemaVersion: 2, transactions: [], trips: [], tripMembers: [], users: demoUsers, budgets: [] });
           }
         }
         return repo;
@@ -312,7 +317,7 @@
     }
 
     getInfo() {
-      return { provider: "sqlite-opfs", databaseName: this.fileStore.name || DB_FILE, deviceScoped: true, realDataAllowed: false, schemaVersion: SCHEMA_VERSION };
+      return { provider: "sqlite-opfs", key: "smart-ledger.sqlite", databaseName: this.fileStore.name || DB_FILE, deviceScoped: true, realDataAllowed: false, schemaVersion: SCHEMA_VERSION };
     }
   }
 
