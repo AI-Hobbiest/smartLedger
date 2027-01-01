@@ -25,6 +25,7 @@ jobs:
           node --check cloudflare/worker/src/index.mjs
           node --check preview/assets/js/ledger-core.js
           node --check preview/assets/js/ledger-repository.js
+          node --check preview/assets/js/ledger-sqlite-repository.js
           node --check preview/assets/js/ledger-authz.js
           node --check preview/assets/js/app.js
       - name: Install pinned SQLite test engine
