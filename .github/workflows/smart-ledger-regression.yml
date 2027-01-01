@@ -1,0 +1,29 @@
+name: Smart Ledger regression tests
+
+on:
+  pull_request:
+    paths:
+      - "preview/**"
+      - ".github/workflows/smart-ledger-regression.yml"
+  push:
+    branches: ["**"]
+    paths:
+      - "preview/**"
+      - ".github/workflows/smart-ledger-regression.yml"
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check application JavaScript syntax
+        run: |
+          node --check preview/assets/js/app.js
+          node --check preview/assets/js/ledger-core.js
+          node --check preview/assets/js/ledger-repository.js
+          node --check preview/assets/js/ledger-authz.js
+      - name: Run Smart Ledger core regression tests
+        run: node --test preview/tests/*.test.js
