@@ -6,7 +6,7 @@ on:
       - "preview/**"
       - ".github/workflows/smart-ledger-regression.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "preview/**"
       - ".github/workflows/smart-ledger-regression.yml"
