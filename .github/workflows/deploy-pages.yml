@@ -23,6 +23,17 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Node.js for pinned browser database runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vendor pinned SQL.js runtime into the static site
+        run: |
+          npm pack sql.js@1.17.0 --pack-destination "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/sqljs-package" preview/assets/vendor/sqljs
+          tar -xzf "$RUNNER_TEMP/sql.js-1.17.0.tgz" -C "$RUNNER_TEMP/sqljs-package" package/dist/sql-wasm.js package/dist/sql-wasm.wasm
+          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.js" preview/assets/vendor/sqljs/
+          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.wasm" preview/assets/vendor/sqljs/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload complete static site
