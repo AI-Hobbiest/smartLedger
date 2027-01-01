@@ -8,6 +8,7 @@ class MemoryFileStore {
   constructor() { this.bytes = null; this.name = "memory.sqlite"; }
   async read() { return this.bytes ? new Uint8Array(this.bytes) : null; }
   async write(bytes) { this.bytes = new Uint8Array(bytes); }
+  async backupLegacy(rawText) { this.backup = rawText; return "memory-backup.json"; }
 }
 
 async function open(store = new MemoryFileStore()) {
@@ -101,5 +102,26 @@ test("restores the last durable image when a write cannot be persisted", async (
   store.write = write;
   const snapshot = await repo.exportSnapshot();
   assert.deepEqual(snapshot.transactions.map(row => row.id), ["TX-DURABLE"]);
+  await repo.close();
+});
+
+test("backs up and verifies existing localStorage data before migrating it", async () => {
+  const store = new MemoryFileStore();
+  const legacy = {
+    schemaVersion: 2,
+    transactions: [{ id: "TX-OLD", amount: 77, currency: "AED" }],
+    trips: [], tripMembers: [],
+    users: [{ id: "U-1", name: "Existing user" }],
+    budgets: []
+  };
+  const raw = JSON.stringify(legacy);
+  const migrationStorage = { getItem: key => key === "ganathe.smartledger.dev.v1" ? raw : null };
+  const repo = await LedgerSqlite.open({
+    initSqlJs: () => initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") }),
+    fileStore: store, migrationStorage
+  });
+  assert.equal(store.backup, raw);
+  assert.equal(repo.readAll().transactions[0].id, "TX-OLD");
+  assert.equal(repo.readAll().users[0].id, "U-1");
   await repo.close();
 });
