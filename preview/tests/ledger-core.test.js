@@ -36,5 +36,5 @@ test("does not treat a date alone as a transaction amount", () => {
 
 test("keeps decimal amounts while excluding dotted dates", () => {
   assert.equal(core.extractMoney("Expense AED 34.5 today").amount, 34.5);
-  assert.equal(core.extractMoney("Expense on 01.01.2027").amount, undefined);
+  assert.equal(core.extractMoney("Expense on 01.01.2027"), null);
 });
