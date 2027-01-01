@@ -73,7 +73,7 @@
 
   function extractMoney(input, fallbackCurrency) {
     const text = String(input || "");
-    const withoutDates = text.replace(/\b\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?\b/g, " ");
+    const withoutDates = text.replace(/\b\d{1,2}(?:[\/-]\d{1,2}(?:[\/-]\d{2,4})?|\.\d{1,2}\.\d{2,4})\b/g, " ");
     const currency = "(?:AED|DHS?|DIRHAMS?|INR|RS\\.?|RUPEES?|USD|OMR|SGD|EUR|GBP|\\$)";
     const match = withoutDates.match(new RegExp("(?:\\b(" + currency + ")\\s*)?([0-9][0-9,]*(?:\\.\\d{1,2})?)(?:\\s*(" + currency + "))?", "i"));
     if (!match) return null;
@@ -139,7 +139,7 @@
       const source = type === "Income" ? extractMoneySource(text) : "";
       const purpose = type === "Income" ? inferIncomePurpose(text) : "";
       let cleaned = text
-        .replace(/\b\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?\b/g, " ");
+        .replace(/\b\d{1,2}(?:[\/-]\d{1,2}(?:[\/-]\d{2,4})?|\.\d{1,2}\.\d{2,4})\b/g, " ");
       if (money && money.raw) cleaned = cleaned.replace(money.raw, " ");
       cleaned = cleaned
         .replace(/\b(add|record|log|new|enter|an?|the|i|we|my|our|me|spent|paid|bought|purchased|purchase|received|salary|payroll|wages|income|earned|credited|reimbursement|refund|expense|payment|for|of|on|at|in|using|with|today|yesterday|tomorrow|day before yesterday|this|some|money|back|from)\b/gi, " ")
