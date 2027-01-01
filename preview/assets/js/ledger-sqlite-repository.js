@@ -29,8 +29,61 @@
           throw error;
         }
       },
+      async backupLegacy(rawText) {
+        const backupHandle = await directory.getFileHandle("smart-ledger-pre-sqlite-backup.json", { create: true });
+        const writable = await backupHandle.createWritable({ keepExistingData: false });
+        await writable.write(rawText);
+        await writable.close();
+        const saved = await backupHandle.getFile();
+        const verified = await saved.text();
+        if (verified !== rawText) throw new Error("Pre-migration backup verification failed; the source data has not been changed.");
+        return backupHandle.name;
+      },
       name: opts.fileName || DB_FILE
     };
+  }
+
+  function normalizeLegacySnapshot(snapshot) {
+    if (!snapshot || ![1, 2].includes(snapshot.schemaVersion)) throw new Error("The existing browser data has an unsupported schema version.");
+    if (![snapshot.transactions, snapshot.trips, snapshot.budgets].every(Array.isArray)) throw new Error("The existing browser data is incomplete and has not been migrated.");
+    if (snapshot.schemaVersion === 2) {
+      return {
+        schemaVersion: 2,
+        transactions: snapshot.transactions,
+        trips: snapshot.trips,
+        tripMembers: Array.isArray(snapshot.tripMembers) ? snapshot.tripMembers : [],
+        users: Array.isArray(snapshot.users) ? snapshot.users : [],
+        budgets: snapshot.budgets
+      };
+    }
+    const users = [
+      { id: "JP-ADMIN", name: "Jayaprakash", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false },
+      { id: "DEMO-ADMIN", name: "Demo Admin", email: "", householdRole: "HouseholdAdmin", status: "Active", isTripOnly: false },
+      { id: "DEMO-MEMBER", name: "Demo Household Member", email: "", householdRole: "HouseholdMember", status: "Active", isTripOnly: false }
+    ];
+    const tripMembers = [];
+    const trips = snapshot.trips.map(trip => {
+      const next = { ...trip, currency: trip.currency || "AED" };
+      const names = String(trip.members || trip.legacyMembers || "").split(/[|,\\n]/).map(value => value.trim()).filter(Boolean);
+      const participants = [{ id: "DEMO-ADMIN", tripRole: "Organizer" }, ...names.map(name => {
+        let user = users.find(item => item.name.toLowerCase() === name.toLowerCase());
+        if (!user) {
+          user = { id: "TRIP-ONLY-" + encodeURIComponent(name), name, email: "", householdRole: "TripOnly", status: "Active", isTripOnly: true };
+          users.push(user);
+        }
+        return { id: user.id, tripRole: "Member" };
+      })];
+      participants.forEach(person => {
+        if (!tripMembers.some(member => member.tripId === next.id && member.userId === person.id)) {
+          tripMembers.push({ id: "TM-" + encodeURIComponent(next.id) + "-" + encodeURIComponent(person.id), tripId: next.id, userId: person.id, tripRole: person.tripRole, membershipStatus: "Active", invitedByUserId: "DEMO-ADMIN", joinedAt: null, addedAt: new Date().toISOString() });
+        }
+      });
+      delete next.members;
+      delete next.legacyMembers;
+      return next;
+    });
+    const transactions = snapshot.transactions.map(row => ({ ...row, spentByUserId: row.spentByUserId || "DEMO-ADMIN", recordedByUserId: row.recordedByUserId || "DEMO-ADMIN" }));
+    return { schemaVersion: 2, transactions, trips, tripMembers, users, budgets: snapshot.budgets };
   }
 
   class SqliteLedgerRepository {
@@ -63,7 +116,27 @@
         if (integrity !== "ok") throw new Error("SQLite integrity check failed: " + String(integrity || "no result"));
         repo.cache = repo.readAll();
         repo.lastPersistedBytes = bytes ? new Uint8Array(bytes) : null;
-        if (!bytes) await repo.persist();
+        if (!bytes) {
+          const migrationStorage = opts.migrationStorage;
+          const migrationKey = opts.migrationKey || "ganathe.smartledger.dev.v1";
+          const legacyRaw = migrationStorage && migrationStorage.getItem(migrationKey);
+          if (legacyRaw) {
+            let legacySnapshot;
+            try { legacySnapshot = normalizeLegacySnapshot(JSON.parse(legacyRaw)); }
+            catch (error) { throw new Error("Existing browser data could not be validated. It remains untouched: " + error.message); }
+            if (typeof fileStore.backupLegacy !== "function") throw new Error("A verified pre-migration backup destination is required.");
+            await fileStore.backupLegacy(legacyRaw);
+            await repo.importSnapshot(legacySnapshot);
+            const verified = repo.readAll();
+            for (const name of COLLECTIONS) {
+              if (verified[name].length !== legacySnapshot[name].length) throw new Error("Migration verification failed for " + name + "; original browser data remains intact.");
+            }
+            repo.db.run("INSERT OR REPLACE INTO ledger_meta(key,value) VALUES('migration_source',?)", [migrationKey]);
+            await repo.persist();
+          } else {
+            await repo.persist();
+          }
+        }
         return repo;
       } catch (error) {
         db.close();
@@ -244,7 +317,7 @@
   }
 
   root.GanatheLedgerSqliteRepository = {
-    COLLECTIONS, SCHEMA_VERSION, DB_FILE, createOpfsFileStore,
+    COLLECTIONS, SCHEMA_VERSION, DB_FILE, createOpfsFileStore, normalizeLegacySnapshot,
     open: options => SqliteLedgerRepository.open(options),
     SqliteLedgerRepository
   };
