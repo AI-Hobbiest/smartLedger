@@ -39,6 +39,8 @@ jobs:
           cp -a production/. site/
           mkdir -p site/pr-preview/8
           cp -a candidate/preview site/pr-preview/8/preview
+          # Force GitHub Pages to serve every generated directory as static content.
+          touch site/.nojekyll
 
       - name: Set up Node.js for pinned browser database runtime
         uses: actions/setup-node@v4
