@@ -1,0 +1,226 @@
+(function (root) {
+  "use strict";
+
+  const COLLECTIONS = ["transactions", "trips", "tripMembers", "users", "budgets"];
+  const SCHEMA_VERSION = 1;
+  const DB_FILE = "smart-ledger.sqlite";
+
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function assertCollection(name) {
+    if (!COLLECTIONS.includes(name)) throw new Error("Unsupported Smart Ledger collection: " + name);
+  }
+
+  async function createOpfsFileStore(options) {
+    const opts = options || {};
+    const directory = opts.directory || await (await navigator.storage.getDirectory()).getDirectoryHandle("smart-ledger", { create: true });
+    const file = await directory.getFileHandle(opts.fileName || DB_FILE, { create: true });
+    return {
+      async read() {
+        const snapshot = await file.getFile();
+        return snapshot.size ? new Uint8Array(await snapshot.arrayBuffer()) : null;
+      },
+      async write(bytes) {
+        const writable = await file.createWritable({ keepExistingData: false });
+        try {
+          await writable.write(bytes);
+          await writable.close();
+        } catch (error) {
+          try { await writable.abort(); } catch (_) {}
+          throw error;
+        }
+      },
+      name: opts.fileName || DB_FILE
+    };
+  }
+
+  class SqliteLedgerRepository {
+    constructor(SQL, db, fileStore, initialData) {
+      this.SQL = SQL;
+      this.db = db;
+      this.fileStore = fileStore;
+      this.cache = initialData;
+      this.closed = false;
+      this.writeQueue = Promise.resolve();
+    }
+
+    static async open(options) {
+      const opts = options || {};
+      const initSqlJs = opts.initSqlJs || root.initSqlJs;
+      if (typeof initSqlJs !== "function") throw new Error("The locally bundled SQL.js engine has not been loaded.");
+      if (!opts.fileStore && !navigator.storage?.getDirectory) throw new Error("Origin Private File System is unavailable in this browser.");
+      const fileStore = opts.fileStore || await createOpfsFileStore(opts);
+      const SQL = await initSqlJs({ locateFile: name => (opts.wasmBaseUrl || "./vendor/sqljs/") + name });
+      const bytes = await fileStore.read();
+      const db = bytes ? new SQL.Database(bytes) : new SQL.Database();
+      const repo = new SqliteLedgerRepository(SQL, db, fileStore, null);
+      try {
+        db.run("PRAGMA foreign_keys = ON");
+        db.run("CREATE TABLE IF NOT EXISTS ledger_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+        db.run("CREATE TABLE IF NOT EXISTS ledger_entities (collection TEXT NOT NULL, id TEXT NOT NULL, payload_json TEXT NOT NULL CHECK(json_valid(payload_json)), PRIMARY KEY(collection,id)) WITHOUT ROWID");
+        db.run("INSERT OR IGNORE INTO ledger_meta(key,value) VALUES('schema_version','1')");
+        const integrity = db.exec("PRAGMA integrity_check")[0]?.values?.[0]?.[0];
+        if (integrity !== "ok") throw new Error("SQLite integrity check failed: " + String(integrity || "no result"));
+        repo.cache = repo.readAll();
+        if (!bytes) await repo.persist();
+        return repo;
+      } catch (error) {
+        db.close();
+        repo.closed = true;
+        throw error;
+      }
+    }
+
+    ensureOpen() {
+      if (this.closed) throw new Error("The Smart Ledger SQLite database is closed.");
+    }
+
+    readCollection(collection) {
+      assertCollection(collection);
+      const rows = this.db.exec("SELECT payload_json FROM ledger_entities WHERE collection = ? ORDER BY id", [collection])[0];
+      return rows ? rows.values.map(row => JSON.parse(String(row[0]))) : [];
+    }
+
+    readAll() {
+      this.ensureOpen();
+      const result = { schemaVersion: 2 };
+      COLLECTIONS.forEach(name => { result[name] = this.readCollection(name); });
+      return result;
+    }
+
+    async persist() {
+      const bytes = this.db.export();
+      await this.fileStore.write(bytes);
+    }
+
+    async mutate(operation) {
+      this.ensureOpen();
+      const run = async () => {
+        this.db.run("BEGIN IMMEDIATE");
+        try {
+          const result = operation();
+          this.db.run("COMMIT");
+          try { await this.persist(); }
+          catch (error) {
+            // Restore the last durable database image before allowing more writes.
+            const durable = await this.fileStore.read();
+            if (durable) {
+              this.db.close();
+              this.db = new this.SQL.Database(durable);
+            }
+            throw new Error("SQLite commit could not be persisted; the previous durable copy was restored: " + error.message);
+          }
+          this.cache = this.readAll();
+          return clone(result);
+        } catch (error) {
+          try { this.db.run("ROLLBACK"); } catch (_) {}
+          throw error;
+        }
+      };
+      const next = this.writeQueue.then(run, run);
+      this.writeQueue = next.then(() => undefined, () => undefined);
+      return next;
+    }
+
+    async put(collection, row) {
+      assertCollection(collection);
+      if (!row || typeof row.id !== "string" || !row.id.trim()) throw new Error("Every Smart Ledger record must have a non-empty string ID.");
+      return this.mutate(() => {
+        this.db.run("INSERT INTO ledger_entities(collection,id,payload_json) VALUES(?,?,?) ON CONFLICT(collection,id) DO UPDATE SET payload_json=excluded.payload_json", [collection, row.id, JSON.stringify(row)]);
+        return row;
+      });
+    }
+
+    async remove(collection, id) {
+      assertCollection(collection);
+      return this.mutate(() => {
+        this.db.run("DELETE FROM ledger_entities WHERE collection = ? AND id = ?", [collection, id]);
+        return { id };
+      });
+    }
+
+    async readSnapshot() {
+      await this.writeQueue;
+      return clone(this.readAll());
+    }
+
+    async createTransaction(row) {
+      if (this.readCollection("transactions").some(item => item.id === row.id)) throw new Error("That transaction ID already exists.");
+      return this.put("transactions", row).then(() => this.readAll());
+    }
+    async updateTransaction(row) {
+      if (!this.readCollection("transactions").some(item => item.id === row.id)) throw new Error("Transaction not found. Refresh and try again.");
+      return this.put("transactions", row).then(() => this.readAll());
+    }
+    async deleteTransaction(id) { await this.remove("transactions", id); return this.readAll(); }
+
+    async createTrip(row, memberships, newUsers) {
+      if (this.readCollection("trips").some(item => item.id === row.id)) throw new Error("That trip ID already exists.");
+      return this.mutate(() => {
+        (newUsers || []).forEach(user => this.db.run("INSERT OR IGNORE INTO ledger_entities VALUES('users',?,?)", [user.id, JSON.stringify(user)]));
+        this.db.run("INSERT INTO ledger_entities VALUES('trips',?,?)", [row.id, JSON.stringify({ ...row, currency: row.currency || "AED" })]);
+        (memberships || []).forEach(member => this.db.run("INSERT INTO ledger_entities VALUES('tripMembers',?,?)", [member.id, JSON.stringify({ ...member, tripId: row.id })]));
+        return row;
+      }).then(() => this.readAll());
+    }
+    async updateTrip(row, memberships, newUsers) {
+      return this.mutate(() => {
+        const exists = this.db.exec("SELECT 1 FROM ledger_entities WHERE collection='trips' AND id=?", [row.id])[0]?.values?.length;
+        if (!exists) throw new Error("Trip not found. Refresh and try again.");
+        this.db.run("UPDATE ledger_entities SET payload_json=? WHERE collection='trips' AND id=?", [JSON.stringify({ ...row, currency: row.currency || "AED" }), row.id]);
+        (newUsers || []).forEach(user => this.db.run("INSERT OR IGNORE INTO ledger_entities VALUES('users',?,?)", [user.id, JSON.stringify(user)]));
+        if (memberships !== undefined) {
+          this.db.run("DELETE FROM ledger_entities WHERE collection='tripMembers' AND json_extract(payload_json,'$.tripId')=?", [row.id]);
+          (memberships || []).forEach(member => this.db.run("INSERT INTO ledger_entities VALUES('tripMembers',?,?)", [member.id, JSON.stringify({ ...member, tripId: row.id })]));
+        }
+        return row;
+      }).then(() => this.readAll());
+    }
+    async deleteTrip() { throw new Error("Trips cannot be deleted. Close the trip instead so its history remains intact."); }
+
+    async upsertBudget(row) {
+      const existing = this.readCollection("budgets").find(item => item.id === row.id || (item.category === row.category && item.currency === row.currency));
+      const next = existing ? { ...existing, ...row, id: existing.id } : row;
+      await this.put("budgets", next);
+      return this.readAll();
+    }
+    async deleteBudget(id) { await this.remove("budgets", id); return this.readAll(); }
+
+    async exportSnapshot() {
+      await this.writeQueue;
+      return clone(this.readAll());
+    }
+    async importSnapshot(snapshot) {
+      if (!snapshot || snapshot.schemaVersion !== 2 || COLLECTIONS.some(name => !Array.isArray(snapshot[name]))) {
+        throw new Error("This backup is not a supported Smart Ledger v2 backup.");
+      }
+      return this.mutate(() => {
+        COLLECTIONS.forEach(collection => {
+          this.db.run("DELETE FROM ledger_entities WHERE collection=?", [collection]);
+          snapshot[collection].forEach(row => {
+            if (!row || typeof row.id !== "string" || !row.id.trim()) throw new Error("Backup contains a record without an ID.");
+            this.db.run("INSERT INTO ledger_entities VALUES(?,?,?)", [collection, row.id, JSON.stringify(row)]);
+          });
+        });
+        return { imported: true };
+      }).then(() => this.readAll());
+    }
+
+    async close() {
+      await this.writeQueue;
+      if (this.closed) return;
+      this.db.close();
+      this.closed = true;
+    }
+
+    getInfo() {
+      return { provider: "sqlite-opfs", databaseName: this.fileStore.name || DB_FILE, deviceScoped: true, realDataAllowed: false, schemaVersion: SCHEMA_VERSION };
+    }
+  }
+
+  root.GanatheLedgerSqliteRepository = {
+    COLLECTIONS, SCHEMA_VERSION, DB_FILE, createOpfsFileStore,
+    open: options => SqliteLedgerRepository.open(options),
+    SqliteLedgerRepository
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.GanatheLedgerSqliteRepository;
+})(typeof window !== "undefined" ? window : globalThis);
