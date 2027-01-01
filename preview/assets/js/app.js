@@ -1276,6 +1276,16 @@ function runReport(period, selectedTripId) {
       $(id).addEventListener(id === "transactionSearch" ? "input" : "change", renderTransactions);
     });
 
+    // A single payer is the common case: keep their contribution aligned with the transaction total.
+    // Multi-payer entries remain explicitly split and are never overwritten here.
+    $("txAmount").addEventListener("input", () => {
+      const payerRows = $("txPayerRows").querySelectorAll(".tx-payer-row");
+      if (payerRows.length === 1) {
+        const contribution = payerRows[0].querySelector("[data-payer-amount]");
+        if (contribution) contribution.value = $("txAmount").value;
+      }
+    });
+
     $("transactionForm").addEventListener("submit", async event => {
       event.preventDefault();
       try {
