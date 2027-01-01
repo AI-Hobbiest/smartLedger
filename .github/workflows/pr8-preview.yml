@@ -1,7 +1,7 @@
 name: Publish Smart Ledger PR #8 isolated preview
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened]
 
