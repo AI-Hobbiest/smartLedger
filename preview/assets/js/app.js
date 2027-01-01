@@ -548,9 +548,25 @@ function renderDashboardPulse(monthRows, balance) {
     }
 
     if (state.stage === "amount") {
-      const moneyValue = core.extractMoney(value, row.currency || "AED");
+      // A user may repeat the complete expense sentence after the assistant misses a field.
+      // Treat that as a fresh transaction description, not merely as a bare amount reply.
+      let moneyValue = core.extractMoney(value, row.currency || "AED");
+      let repeatedCommand = null;
       if (!moneyValue) {
-        addChat("I still need the amount. You can enter it like “AED 120” or “120”.", "assistant");
+        repeatedCommand = core.parseCommand(value, { currency: row.currency || "AED", paidBy: row.paidBy || "Me", tripId: row.tripId || "" });
+        if (repeatedCommand && repeatedCommand.transaction && Number.isFinite(Number(repeatedCommand.transaction.amount)) && Number(repeatedCommand.transaction.amount) > 0) {
+          moneyValue = { amount: repeatedCommand.transaction.amount, currency: repeatedCommand.transaction.currency || row.currency || "AED", raw: "" };
+          const repeated = repeatedCommand.transaction;
+          row.description = repeated.description || row.description;
+          row.category = repeated.category || row.category;
+          row.date = repeated.date || row.date;
+          row.paymentType = repeated.paymentType || row.paymentType;
+          row.notes = repeated.notes || row.notes;
+          row.paidBy = repeated.paidBy || row.paidBy;
+        }
+      }
+      if (!moneyValue) {
+        addChat("I still need the amount. You can enter it like “AED 120” or “120”. You can also repeat the full expense sentence.", "assistant");
         return;
       }
       row.amount = moneyValue.amount;
