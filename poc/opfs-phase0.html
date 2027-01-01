@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Smart Ledger — OPFS Phase 0</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f4f6fa}
+    body{max-width:850px;margin:36px auto;padding:0 18px}
+    main{background:#fff;border:1px solid #e2e7ef;border-radius:16px;padding:24px;box-shadow:0 8px 28px #1720330d}
+    h1{margin-top:0;font-size:1.5rem}p{line-height:1.55;color:#526078}
+    button{border:0;border-radius:9px;padding:11px 16px;background:#2457d6;color:#fff;font-weight:650;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    li{padding:8px 0;border-bottom:1px solid #edf0f5}li:last-child{border:0}
+    .pass{color:#137547}.fail{color:#b42318}.pending{color:#64748b}
+    pre{white-space:pre-wrap;background:#101828;color:#e6edf7;padding:14px;border-radius:10px;min-height:60px}
+    .note{font-size:.9rem;background:#fff8e6;padding:12px;border-radius:9px}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Smart Ledger — OPFS Phase 0</h1>
+  <p>Isolated browser-storage preflight. This page does not access Smart Ledger transactions or change the live app database.</p>
+  <p class="note"><strong>Development test only.</strong> The test writes a small synthetic marker under a dedicated OPFS folder named <code>smart-ledger-poc</code>. It does not create a SQLite database yet.</p>
+  <button id="run">Run storage checks</button>
+  <ol id="results"><li class="pending">Waiting to run</li></ol>
+  <h2>Environment details</h2><pre id="details">Not checked</pre>
+</main>
+<script src="./opfs-phase0.js"></script>
+</body>
+</html>
