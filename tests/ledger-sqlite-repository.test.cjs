@@ -12,7 +12,7 @@ class MemoryFileStore {
 }
 
 async function open(store = new MemoryFileStore()) {
-  const repo = await LedgerSqlite.open({ initSqlJs, fileStore: store });
+  const repo = await LedgerSqlite.open({ initSqlJs: () => initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") }), fileStore: store });
   return { repo, store };
 }
 
