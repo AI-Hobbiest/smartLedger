@@ -2,7 +2,7 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const core = window.SmartLedgerCore;
-  const repository = window.GanatheLedgerRepository.create();
+  let repository = null;
   const authz = window.GanatheLedgerAuthz;
   let data = { transactions: [], trips: [], tripMembers: [], users: [], budgets: [] };
   let currentUser = null;
@@ -1212,8 +1212,20 @@ function runReport(period, selectedTripId) {
     document.querySelectorAll("[data-nav-target]").forEach(button => button.addEventListener("click", () => setActivePage(button.dataset.navTarget)));
     setActivePage("overview");
     $("txDate").value = today(); $("reportFrom").value = core.periodBounds("month").start; $("reportTo").value = today();
-    setStatus("Development data · this browser", "local");
-    try { await loadData(); showIntroTourIfNeeded(); } catch (error) { showError(error); }
+    setStatus("Opening local SQLite database…", "local");
+    try {
+      repository = await window.GanatheLedgerSqliteRepository.open({
+        migrationStorage: window.localStorage,
+        migrationKey: window.GanatheLedgerRepository.DEFAULT_KEY,
+        wasmBaseUrl: "./assets/vendor/sqljs/"
+      });
+      setStatus("SQLite development data · this browser", "local");
+      await loadData();
+      showIntroTourIfNeeded();
+    } catch (error) {
+      showError(new Error("Smart Ledger could not open its local SQLite database. Existing browser data has not been deleted. " + error.message));
+      return;
+    }
     $("openAppGuide").addEventListener("click", openIntroTour);
     $("introTourBack").addEventListener("click", () => { if (introTourStep > 0) { introTourStep--; renderIntroTourStep(); } });
     $("introTourNext").addEventListener("click", () => { if (introTourStep < INTRO_TOUR.length - 1) { introTourStep++; renderIntroTourStep(); } else completeIntroTour(); });
