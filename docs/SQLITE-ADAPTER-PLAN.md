@@ -20,12 +20,12 @@ Smart Ledger will reuse the same SQL.js engine/version and persistence pattern. 
 
 ## Implementation sequencing
 
-1. Add the isolated SQLite repository adapter behind a separate factory (this change).
-2. Bundle the pinned SQL.js 1.17.0 browser distribution locally; no CDN dependency.
-3. Add a migration routine from the existing `ganathe.smartledger.dev.v1` JSON snapshot to schema v2 SQLite tables, with pre-migration backup and record-count/hash verification.
-4. Refactor application startup so repository initialization completes before rendering modules; preserve a synchronous read cache only after successful open.
-5. Run the full existing regression suite against both the localStorage and SQLite adapters.
-6. Keep SQLite opt-in until acceptance; do not change GitHub Pages deployment or real-data policy before approval.
+1. Add the isolated SQLite repository adapter behind a separate factory.
+2. Bundle the pinned SQL.js 1.17.0 browser distribution into the GitHub Pages artifact at build time; the browser does not load it from a CDN.
+3. Initialize SQLite before the application reads its snapshot.
+4. On first open, back up the existing `ganathe.smartledger.dev.v1` localStorage snapshot to OPFS, verify the backup, migrate schema v1/v2 records, and verify collection counts. The original localStorage source is retained.
+5. Run repository regression tests for CRUD, reopen persistence, import/merge, membership revocation, failed-write recovery, and migration backup.
+6. Complete browser acceptance on Edge/Chrome and iOS Safari, including refresh, storage quota, multi-tab behavior and restore. Do not merge or deploy until browser acceptance and CI are clean.
 
 ## Important correction to the Phase 0 scope
 
