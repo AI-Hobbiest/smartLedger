@@ -66,3 +66,40 @@ test("rejects malformed backup without changing existing records", async () => {
   assert.deepEqual(await repo.exportSnapshot(), before);
   await repo.close();
 });
+
+test("merges imported records without deleting unrelated local records", async () => {
+  const { repo } = await open();
+  await repo.createTransaction({ id: "TX-LOCAL", amount: 10, currency: "AED" });
+  await repo.importSnapshot({ schemaVersion: 2, transactions: [{ id: "TX-IMPORT", amount: 20, currency: "AED" }], trips: [], tripMembers: [], users: [], budgets: [] });
+  const ids = (await repo.exportSnapshot()).transactions.map(row => row.id).sort();
+  assert.deepEqual(ids, ["TX-IMPORT", "TX-LOCAL"]);
+  await repo.close();
+});
+
+test("preserves revoked trip membership history when membership list changes", async () => {
+  const { repo } = await open();
+  await repo.createTrip({ id: "TR-1", tripName: "Test trip" }, [
+    { id: "TM-1", userId: "U-1", tripRole: "Organizer", membershipStatus: "Active" },
+    { id: "TM-2", userId: "U-2", tripRole: "Member", membershipStatus: "Active" }
+  ], [{ id: "U-1", name: "One" }, { id: "U-2", name: "Two" }]);
+  await repo.updateTrip({ id: "TR-1", tripName: "Test trip", updatedByUserId: "U-1" }, [
+    { id: "TM-1", userId: "U-1", tripRole: "Organizer" }
+  ]);
+  const memberships = (await repo.exportSnapshot()).tripMembers;
+  assert.equal(memberships.length, 2);
+  assert.equal(memberships.find(row => row.userId === "U-2").membershipStatus, "Revoked");
+  await repo.close();
+});
+
+test("restores the last durable image when a write cannot be persisted", async () => {
+  const store = new MemoryFileStore();
+  const { repo } = await open(store);
+  await repo.createTransaction({ id: "TX-DURABLE", amount: 10, currency: "AED" });
+  const write = store.write.bind(store);
+  store.write = async () => { throw new Error("simulated disk failure"); };
+  await assert.rejects(repo.createTransaction({ id: "TX-LOST", amount: 99, currency: "AED" }), /could not be persisted/);
+  store.write = write;
+  const snapshot = await repo.exportSnapshot();
+  assert.deepEqual(snapshot.transactions.map(row => row.id), ["TX-DURABLE"]);
+  await repo.close();
+});
