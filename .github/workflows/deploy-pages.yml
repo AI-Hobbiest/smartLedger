@@ -37,9 +37,9 @@ jobs:
         run: |
           mkdir -p site
           cp -a production/. site/
-          mkdir -p site/pr-preview/8
-          cp -a candidate/preview site/pr-preview/8/preview
-          # Force GitHub Pages to serve every generated directory as static content.
+          # Publish the candidate at a short, unambiguous top-level path.
+          mkdir -p site/sqlite-preview
+          cp -a candidate/preview/. site/sqlite-preview/
           touch site/.nojekyll
 
       - name: Set up Node.js for pinned browser database runtime
@@ -50,10 +50,10 @@ jobs:
       - name: Vendor pinned SQL.js runtime into preview only
         run: |
           npm pack sql.js@1.17.0 --pack-destination "$RUNNER_TEMP"
-          mkdir -p "$RUNNER_TEMP/sqljs-package" site/pr-preview/8/preview/assets/vendor/sqljs
+          mkdir -p "$RUNNER_TEMP/sqljs-package" site/sqlite-preview/assets/vendor/sqljs
           tar -xzf "$RUNNER_TEMP/sql.js-1.17.0.tgz" -C "$RUNNER_TEMP/sqljs-package" package/dist/sql-wasm.js package/dist/sql-wasm.wasm
-          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.js" site/pr-preview/8/preview/assets/vendor/sqljs/
-          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.wasm" site/pr-preview/8/preview/assets/vendor/sqljs/
+          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.js" site/sqlite-preview/assets/vendor/sqljs/
+          cp "$RUNNER_TEMP/sqljs-package/package/dist/sql-wasm.wasm" site/sqlite-preview/assets/vendor/sqljs/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -63,6 +63,6 @@ jobs:
         with:
           path: site
 
-      - name: Deploy combined site
+      - name: Deploy combined production and preview site
         id: deployment
         uses: actions/deploy-pages@v4
